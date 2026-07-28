@@ -15,7 +15,7 @@ Home Services Dashboard — стартовая страница домашней
 
 Заданный стек: C# и .NET 10, ASP.NET Core Blazor Web App в режиме Interactive Server, nullable reference types и implicit usings, Entity Framework Core 10, SQLite с возможностью перехода на PostgreSQL, FluentValidation, `Microsoft.Extensions.Logging` с Serilog, xUnit, стандартные `Assert`, bUnit и Docker. Предпочтительная UI-библиотека — MudBlazor; другую зрелую open-source библиотеку можно использовать только тогда, когда она уже принята проектом. Не смешивать UI-библиотеки без обоснования.
 
-Текущая стадия: репозиторий содержит только учебную документацию. Solution, проекты, исходный код, тесты, `.editorconfig`, `Directory.Build.props`, `Directory.Packages.props`, `global.json`, `appsettings*.json`, миграции, `Dockerfile` и Compose-файлы отсутствуют. Указанные ниже структура и команды являются целевым планом до появления соответствующих файлов, а не описанием существующей реализации.
+Текущая стадия: реализован первый MVP. Репозиторий содержит solution, четыре проекта в `src/`, три test projects, общие настройки сборки, EF Core migration, Blazor UI, Dockerfile и Compose-сценарий. Фактические команды и configuration описаны ниже и в `README.md`.
 
 ## 2. Приоритет источников истины
 
@@ -39,7 +39,7 @@ Home Services Dashboard — стартовая страница домашней
 - **Infrastructure** — EF Core, конфигурации сущностей, SQLite/PostgreSQL, migrations, внешние интеграции и реализации контрактов Application;
 - **Web** — Blazor components, routing, composition root, dependency injection и представление.
 
-Для небольшого приложения Application и Web допустимо разместить в одном проекте, если зависимости и каталоги сохраняют эти границы. Рекомендуемая, пока не созданная структура:
+Фактическая структура solution:
 
 ```text
 src/
@@ -87,7 +87,7 @@ Features/
 
 ## 5. Модель данных
 
-Планируемая сущность домашнего сервиса содержит данные следующего назначения: `Id`, `Name`, `Description`, `Url`, `Category`, `Icon`, `IsActive`, `SortOrder`, `CreatedAtUtc` и `UpdatedAtUtc`. До реализации не считать точные CLR-типы, nullability, максимальные длины, форму `Category` и формат `Icon` утверждёнными. При появлении модели согласовать ограничения между Domain, validators, EF configuration и UI.
+Сущность `HomeService` содержит `Id`, `Name`, `NormalizedName`, `Description`, `Url`, `NormalizedUrl`, `CategoryId`, `Icon`, `IsActive`, `SortOrder`, `CreatedAtUtc` и `UpdatedAtUtc`. `Category` является отдельной сущностью. Утверждённые nullability, максимальные длины и правила удаления описаны в `docs/product-decisions.md`; изменения согласовывать между Domain, validators, EF configuration и UI.
 
 - Считать URL и все текстовые поля недоверенным вводом.
 - Нормализовать URL единообразно и принимать только абсолютные URL с явно разрешёнными схемами, обычно `http` и `https`.
@@ -130,7 +130,7 @@ Features/
 
 ## 9. Конфигурация и секреты
 
-Реальные configuration sections пока не существуют; не придумывать их имена как действующие. После добавления `appsettings*.json` обновить этот раздел фактическими именами секций.
+Используется секция `Database` с ключами `ConnectionString`, `ApplyMigrationsAtStartup` и `SeedDemoData`. Вложенные production-ключи передаются как `Database__ConnectionString`, `Database__ApplyMigrationsAtStartup` и `Database__SeedDemoData`.
 
 - В `appsettings.json` хранить только безопасные defaults; `appsettings.Development.json` использовать для локальных несекретных настроек.
 - Production values передавать через environment variables; вложенные ключи разделять двойным подчёркиванием, например `<Section>__<Key>`.
@@ -162,9 +162,7 @@ Features/
 
 ## 12. Команды разработки
 
-В текущем репозитории нет solution или project files, поэтому restore, build, test, format, run и EF Core команды сейчас не определены. Не сообщать об их успешном выполнении. Доступен SDK .NET `10.0.302`, но `global.json` отсутствует.
-
-Если проект будет создан с рекомендуемыми выше именами, следующие команды являются **шаблонами плана** и должны быть проверены и актуализированы по фактическим путям:
+Использовать SDK, зафиксированный в `global.json`. Проверенные команды:
 
 ```powershell
 dotnet restore .\HomeServicesDashboard.slnx
@@ -172,17 +170,20 @@ dotnet build .\HomeServicesDashboard.slnx --no-restore
 dotnet test .\HomeServicesDashboard.slnx --no-build
 dotnet format .\HomeServicesDashboard.slnx --verify-no-changes --no-restore
 dotnet run --project .\src\HomeServicesDashboard.Web\HomeServicesDashboard.Web.csproj
-dotnet ef migrations add <MigrationName> --project .\src\HomeServicesDashboard.Infrastructure\HomeServicesDashboard.Infrastructure.csproj --startup-project .\src\HomeServicesDashboard.Web\HomeServicesDashboard.Web.csproj --output-dir Persistence\Migrations
-dotnet ef database update --project .\src\HomeServicesDashboard.Infrastructure\HomeServicesDashboard.Infrastructure.csproj --startup-project .\src\HomeServicesDashboard.Web\HomeServicesDashboard.Web.csproj
+dotnet tool restore
+dotnet tool run dotnet-ef migrations add <MigrationName> --project .\src\HomeServicesDashboard.Infrastructure\HomeServicesDashboard.Infrastructure.csproj --startup-project .\src\HomeServicesDashboard.Web\HomeServicesDashboard.Web.csproj --output-dir Persistence\Migrations
+dotnet tool run dotnet-ef database update --project .\src\HomeServicesDashboard.Infrastructure\HomeServicesDashboard.Infrastructure.csproj --startup-project .\src\HomeServicesDashboard.Web\HomeServicesDashboard.Web.csproj
+docker compose build
+docker compose up -d
 ```
 
-`dotnet ef` предполагает, что необходимые EF tooling/packages уже явно добавлены проектом; не устанавливать их молча. Команды Docker build/run/Compose сейчас отсутствуют и могут быть зафиксированы только после создания и проверки `Dockerfile`, database path, ports и Compose-файла.
+Использовать локальный `dotnet-ef` из `dotnet-tools.json`, а не глобальную версию. SQLite-файл контейнера хранится в volume `dashboard-data` по пути `/app/data/home-services.db`; приложение публикуется на порту `8080`.
 
 После изменения запускать минимально достаточные targeted tests и build затронутых проектов. Перед завершением существенной задачи запускать полный build и test solution; отдельно сообщать точные команды, результат и пропущенные проверки.
 
 ## 13. Docker
 
-До появления контейнерных файлов считать эти правила планом:
+Для существующего `Dockerfile` и `compose.yaml` соблюдать правила:
 
 - использовать pinned .NET 10 SDK/runtime images и multi-stage build;
 - запускать приложение не от `root`, если выбранный base image и deployment environment это поддерживают;
@@ -196,7 +197,7 @@ dotnet ef database update --project .\src\HomeServicesDashboard.Infrastructure\H
 
 ## 14. Стиль C#
 
-- Следовать фактическому `.editorconfig` и analyzers после их появления. Не считать отсутствующие правила настроенными.
+- Следовать корневому `.editorconfig` и включённым .NET analyzers; предупреждения сборки считаются ошибками.
 - В каждом проекте включать nullable reference types и implicit usings согласно заданному стеку.
 - Именовать async methods с суффиксом `Async`; не использовать `async void`, кроме UI event handlers.
 - Принимать `CancellationToken` в I/O operations и не заменять переданный token на `CancellationToken.None`.

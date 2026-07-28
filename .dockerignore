@@ -1,0 +1,14 @@
+.git
+.gitignore
+.vs
+.idea
+.vscode
+**/bin
+**/obj
+**/TestResults
+**/*.db
+**/*.db-shm
+**/*.db-wal
+Отчет
+Шаги
+домашнее задание 2.md

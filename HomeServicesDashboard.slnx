@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/HomeServicesDashboard.Application/HomeServicesDashboard.Application.csproj" />
+    <Project Path="src/HomeServicesDashboard.Domain/HomeServicesDashboard.Domain.csproj" />
+    <Project Path="src/HomeServicesDashboard.Infrastructure/HomeServicesDashboard.Infrastructure.csproj" />
+    <Project Path="src/HomeServicesDashboard.Web/HomeServicesDashboard.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/HomeServicesDashboard.ComponentTests/HomeServicesDashboard.ComponentTests.csproj" />
+    <Project Path="tests/HomeServicesDashboard.IntegrationTests/HomeServicesDashboard.IntegrationTests.csproj" />
+    <Project Path="tests/HomeServicesDashboard.UnitTests/HomeServicesDashboard.UnitTests.csproj" />
+  </Folder>
+</Solution>

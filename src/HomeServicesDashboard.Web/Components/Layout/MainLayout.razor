@@ -1,0 +1,29 @@
+@inherits LayoutComponentBase
+
+<MudThemeProvider />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+
+<MudLayout>
+    <MudAppBar Elevation="0">
+        <MudIcon Icon="@Icons.Material.Filled.Hub" Size="Size.Large" aria-hidden="true" />
+        <MudText Typo="Typo.h6" Class="app-title">Home Services</MudText>
+        <MudSpacer />
+        <MudButton Href="/" Color="Color.Inherit" StartIcon="@Icons.Material.Filled.Dashboard">
+            Обзор
+        </MudButton>
+        <MudButton Href="/manage" Color="Color.Inherit" StartIcon="@Icons.Material.Filled.Settings">
+            Управление
+        </MudButton>
+    </MudAppBar>
+    <MudMainContent Class="main-content">
+        @Body
+    </MudMainContent>
+</MudLayout>
+
+<div id="blazor-error-ui" data-nosnippet>
+    Произошла непредвиденная ошибка.
+    <a href="." class="reload">Перезагрузить</a>
+    <span class="dismiss">🗙</span>
+</div>

@@ -1,0 +1,36 @@
+FROM mcr.microsoft.com/dotnet/sdk:10.0.302 AS build
+WORKDIR /source
+
+COPY global.json Directory.Build.props Directory.Packages.props HomeServicesDashboard.slnx ./
+COPY src/HomeServicesDashboard.Domain/HomeServicesDashboard.Domain.csproj src/HomeServicesDashboard.Domain/
+COPY src/HomeServicesDashboard.Application/HomeServicesDashboard.Application.csproj src/HomeServicesDashboard.Application/
+COPY src/HomeServicesDashboard.Infrastructure/HomeServicesDashboard.Infrastructure.csproj src/HomeServicesDashboard.Infrastructure/
+COPY src/HomeServicesDashboard.Web/HomeServicesDashboard.Web.csproj src/HomeServicesDashboard.Web/
+COPY tests/HomeServicesDashboard.UnitTests/HomeServicesDashboard.UnitTests.csproj tests/HomeServicesDashboard.UnitTests/
+COPY tests/HomeServicesDashboard.IntegrationTests/HomeServicesDashboard.IntegrationTests.csproj tests/HomeServicesDashboard.IntegrationTests/
+COPY tests/HomeServicesDashboard.ComponentTests/HomeServicesDashboard.ComponentTests.csproj tests/HomeServicesDashboard.ComponentTests/
+RUN dotnet restore HomeServicesDashboard.slnx
+
+COPY . .
+RUN dotnet publish src/HomeServicesDashboard.Web/HomeServicesDashboard.Web.csproj \
+    --configuration Release \
+    --no-restore \
+    --output /app/publish \
+    /p:UseAppHost=false
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.10 AS final
+WORKDIR /app
+
+ENV ASPNETCORE_HTTP_PORTS=8080 \
+    Database__ConnectionString="Data Source=/app/data/home-services.db" \
+    Database__ApplyMigrationsAtStartup=true \
+    Database__SeedDemoData=false
+
+RUN mkdir -p /app/data && chown $APP_UID:$APP_UID /app/data
+COPY --from=build --chown=$APP_UID:$APP_UID /app/publish .
+USER $APP_UID
+
+VOLUME ["/app/data"]
+EXPOSE 8080
+
+ENTRYPOINT ["dotnet", "HomeServicesDashboard.Web.dll"]

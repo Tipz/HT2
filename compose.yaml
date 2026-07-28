@@ -1,0 +1,19 @@
+services:
+  dashboard:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: home-services-dashboard:local
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      Database__ConnectionString: Data Source=/app/data/home-services.db
+      Database__ApplyMigrationsAtStartup: "true"
+      Database__SeedDemoData: "false"
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+    volumes:
+      - dashboard-data:/app/data
+
+volumes:
+  dashboard-data:

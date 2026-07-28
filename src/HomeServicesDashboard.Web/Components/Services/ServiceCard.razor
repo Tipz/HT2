@@ -1,0 +1,35 @@
+@using HomeServicesDashboard.Application.Features.Services
+
+<MudCard Class="service-card" Outlined="true">
+    <MudCardHeader>
+        <CardHeaderAvatar>
+            <MudAvatar Color="Color.Primary" Variant="Variant.Filled">
+                <MudIcon Icon="@MudIconCatalog.Resolve(Service.Icon)" aria-hidden="true" />
+            </MudAvatar>
+        </CardHeaderAvatar>
+        <CardHeaderContent>
+            <MudText Typo="Typo.h6">@Service.Name</MudText>
+            @if (!string.IsNullOrWhiteSpace(Service.CategoryName))
+            {
+                <MudText Typo="Typo.caption">@Service.CategoryName</MudText>
+            }
+        </CardHeaderContent>
+    </MudCardHeader>
+    <MudCardContent Class="service-card-content">
+        @if (!string.IsNullOrWhiteSpace(Service.Description))
+        {
+            <MudText Typo="Typo.body2">@Service.Description</MudText>
+        }
+    </MudCardContent>
+    <MudCardActions>
+        <a class="service-link" href="@Service.Url" target="_blank" rel="noopener noreferrer">
+            Открыть сервис
+            <MudIcon Icon="@Icons.Material.Filled.OpenInNew" Size="Size.Small" aria-hidden="true" />
+        </a>
+    </MudCardActions>
+</MudCard>
+
+@code {
+    [Parameter, EditorRequired]
+    public ServiceDto Service { get; set; } = null!;
+}
