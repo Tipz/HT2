@@ -18,7 +18,8 @@ public sealed class HomeService
         string? icon,
         bool isActive,
         int sortOrder,
-        DateTimeOffset createdAtUtc)
+        DateTimeOffset createdAtUtc,
+        string accent)
     {
         if (id == Guid.Empty)
         {
@@ -27,7 +28,7 @@ public sealed class HomeService
 
         Id = id;
         CreatedAtUtc = createdAtUtc.ToUniversalTime();
-        ApplyDetails(name, description, url, categoryId, icon, sortOrder);
+        ApplyDetails(name, description, url, categoryId, icon, sortOrder, accent);
         IsActive = isActive;
         UpdatedAtUtc = CreatedAtUtc;
     }
@@ -50,6 +51,8 @@ public sealed class HomeService
 
     public string? Icon { get; private set; }
 
+    public string Accent { get; private set; } = ServiceAccent.Default;
+
     public bool IsActive { get; private set; }
 
     public int SortOrder { get; private set; }
@@ -65,8 +68,9 @@ public sealed class HomeService
         Guid? categoryId,
         string? icon,
         int sortOrder,
-        DateTimeOffset utcNow) =>
-        new(Guid.NewGuid(), name, description, url, categoryId, icon, true, sortOrder, utcNow);
+        DateTimeOffset utcNow,
+        string accent = ServiceAccent.Default) =>
+        new(Guid.NewGuid(), name, description, url, categoryId, icon, true, sortOrder, utcNow, accent);
 
     public static HomeService Create(
         Guid id,
@@ -77,8 +81,9 @@ public sealed class HomeService
         string? icon,
         bool isActive,
         int sortOrder,
-        DateTimeOffset utcNow) =>
-        new(id, name, description, url, categoryId, icon, isActive, sortOrder, utcNow);
+        DateTimeOffset utcNow,
+        string accent = ServiceAccent.Default) =>
+        new(id, name, description, url, categoryId, icon, isActive, sortOrder, utcNow, accent);
 
     public void Update(
         string name,
@@ -87,9 +92,10 @@ public sealed class HomeService
         Guid? categoryId,
         string? icon,
         int sortOrder,
-        DateTimeOffset utcNow)
+        DateTimeOffset utcNow,
+        string accent = ServiceAccent.Default)
     {
-        ApplyDetails(name, description, url, categoryId, icon, sortOrder);
+        ApplyDetails(name, description, url, categoryId, icon, sortOrder, accent);
         UpdatedAtUtc = utcNow.ToUniversalTime();
     }
 
@@ -110,7 +116,8 @@ public sealed class HomeService
         string url,
         Guid? categoryId,
         string? icon,
-        int sortOrder)
+        int sortOrder,
+        string accent)
     {
         string normalizedName = TextNormalizer.NormalizeRequired(name, nameof(name));
         string? normalizedDescription = TextNormalizer.NormalizeOptional(description);
@@ -136,6 +143,11 @@ public sealed class HomeService
             throw new ArgumentOutOfRangeException(nameof(sortOrder), "Sort order cannot be negative.");
         }
 
+        if (!ServiceAccent.IsAllowed(accent))
+        {
+            throw new ArgumentException("Service accent is not supported.", nameof(accent));
+        }
+
         string normalizedUrl = ServiceUrlNormalizer.Normalize(url);
 
         Name = normalizedName;
@@ -145,6 +157,7 @@ public sealed class HomeService
         NormalizedUrl = normalizedUrl;
         CategoryId = categoryId;
         Icon = normalizedIcon;
+        Accent = accent;
         SortOrder = sortOrder;
     }
 }

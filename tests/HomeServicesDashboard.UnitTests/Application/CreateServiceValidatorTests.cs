@@ -1,5 +1,6 @@
 using FluentValidation.TestHelper;
 using HomeServicesDashboard.Application.Features.Services.CreateService;
+using HomeServicesDashboard.Domain.Services;
 
 namespace HomeServicesDashboard.UnitTests.Application;
 
@@ -35,5 +36,37 @@ public sealed class CreateServiceValidatorTests
         var result = validator.TestValidate(command);
 
         result.ShouldNotHaveValidationErrorFor(candidate => candidate.Icon);
+    }
+
+    [Fact]
+    public void ValidateHasAccentErrorForUnsupportedValue()
+    {
+        var command = new CreateServiceCommand(
+            "Service",
+            null,
+            "https://example.com",
+            null,
+            null,
+            Accent: "red");
+
+        var result = validator.TestValidate(command);
+
+        result.ShouldHaveValidationErrorFor(candidate => candidate.Accent);
+    }
+
+    [Fact]
+    public void ValidateAcceptsSupportedAccent()
+    {
+        var command = new CreateServiceCommand(
+            "Service",
+            null,
+            "https://example.com",
+            null,
+            null,
+            Accent: ServiceAccent.Mint);
+
+        var result = validator.TestValidate(command);
+
+        result.ShouldNotHaveValidationErrorFor(candidate => candidate.Accent);
     }
 }

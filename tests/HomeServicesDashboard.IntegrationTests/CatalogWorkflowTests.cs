@@ -7,6 +7,7 @@ using HomeServicesDashboard.Application.Features.Services.DeleteService;
 using HomeServicesDashboard.Application.Features.Services.GetServices;
 using HomeServicesDashboard.Application.Features.Services.ToggleServiceActivity;
 using HomeServicesDashboard.Application.Features.Services.UpdateService;
+using HomeServicesDashboard.Domain.Services;
 using HomeServicesDashboard.Infrastructure;
 using HomeServicesDashboard.Infrastructure.Persistence;
 using Microsoft.Data.Sqlite;
@@ -140,7 +141,8 @@ public sealed class CatalogWorkflowTests
                 "https://new.example.com",
                 null,
                 "Icons.Material.Filled.Home",
-                4),
+                4,
+                ServiceAccent.Amber),
             CancellationToken.None);
         var services = await get.HandleAsync(
             new GetServicesQuery(IncludeInactive: true),
@@ -151,6 +153,7 @@ public sealed class CatalogWorkflowTests
         Assert.Equal("New name", service.Name);
         Assert.Equal("https://new.example.com/", service.Url);
         Assert.Equal(4, service.SortOrder);
+        Assert.Equal(ServiceAccent.Amber, service.Accent);
     }
 
     [Fact]

@@ -1,110 +1,337 @@
 @page "/"
 @implements IDisposable
+@using HomeServicesDashboard.Application.Common
 @using HomeServicesDashboard.Application.Features.Categories
 @using HomeServicesDashboard.Application.Features.Categories.GetCategories
+@using HomeServicesDashboard.Application.Features.Categories.ManageCategories
 @using HomeServicesDashboard.Application.Features.Services
+@using HomeServicesDashboard.Application.Features.Services.CreateService
+@using HomeServicesDashboard.Application.Features.Services.DeleteService
 @using HomeServicesDashboard.Application.Features.Services.GetServices
+@using HomeServicesDashboard.Application.Features.Services.ToggleServiceActivity
+@using HomeServicesDashboard.Application.Features.Services.UpdateService
+@using HomeServicesDashboard.Domain.Services
 @using HomeServicesDashboard.Web.Components.Services
 @inject GetServicesHandler GetServices
+@inject CreateServiceHandler CreateService
+@inject UpdateServiceHandler UpdateService
+@inject DeleteServiceHandler DeleteService
+@inject ToggleServiceActivityHandler ToggleServiceActivity
 @inject GetCategoriesHandler GetCategories
+@inject CreateCategoryHandler CreateCategory
+@inject UpdateCategoryHandler UpdateCategory
+@inject DeleteCategoryHandler DeleteCategory
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
 @inject ILogger<Home> Logger
 
 <PageTitle>Домашние сервисы</PageTitle>
 
-<MudContainer MaxWidth="MaxWidth.Large" Class="page-container">
-    <div class="page-heading">
-        <div>
-            <MudText Typo="Typo.h3" HtmlTag="h1">Домашние сервисы</MudText>
-            <MudText Typo="Typo.subtitle1">Быстрый доступ к приложениям домашней сети</MudText>
+<main class="dashboard-shell">
+    <header class="topbar">
+        <a class="brand" href="#catalog" aria-label="Перейти к каталогу сервисов">
+            <span class="home-mark" aria-hidden="true"><i></i></span>
+            <span>
+                <strong>Домашние сервисы</strong>
+                <small>@ActiveServiceCount @ServiceCountLabel(ActiveServiceCount) доступны</small>
+            </span>
+        </a>
+        <div class="topbar-actions">
+            <label class="service-search">
+                <span class="visually-hidden">Поиск сервисов</span>
+                <input type="search" @bind="searchTerm" @bind:event="oninput" placeholder="Найти сервис…" />
+                <MudIcon Icon="@Icons.Material.Filled.Search" aria-hidden="true" />
+            </label>
+            <button class="secondary-action @(managementMode ? "selected" : string.Empty)" type="button" @onclick="ToggleManagementMode">
+                @(managementMode ? "Готово" : "Управление")
+            </button>
+            <button class="primary-action" type="button" @onclick="OpenCreateServiceDialog">
+                <MudIcon Icon="@Icons.Material.Filled.Add" Size="Size.Small" aria-hidden="true" />
+                Добавить сервис
+            </button>
         </div>
-        <MudSelect T="Guid?"
-                   Label="Категория"
-                   Value="selectedCategoryId"
-                   ValueChanged="OnCategoryChangedAsync"
-                   Clearable="true"
-                   Class="category-filter"
-                   aria-label="Фильтр по категории">
+    </header>
+
+    <section class="hero">
+        <p class="eyebrow">@(managementMode ? "Режим управления" : "Домашний центр")</p>
+        <h1>@(managementMode ? "Настройте свой каталог" : "Всё нужное — в одном месте")</h1>
+        <p>
+            @(managementMode
+                ? "Нажмите на карточку, чтобы изменить её. Управление доступно внутри домашней сети."
+                : "Быстрый доступ к сервисам дома и за его пределами.")
+        </p>
+    </section>
+
+    <div class="filter-row">
+        <nav class="category-filters" aria-label="Категории сервисов">
+            <button type="button" class="@FilterClass(null, false)" @onclick="() => SelectFilter(null, false)">Все</button>
             @foreach (CategoryDto category in categories)
             {
-                <MudSelectItem T="Guid?" Value="@category.Id">@category.Name</MudSelectItem>
+                <button type="button" class="@FilterClass(category.Id, false)" @onclick="() => SelectFilter(category.Id, false)">
+                    @category.Name
+                </button>
             }
-        </MudSelect>
+            @if (InactiveServiceCount > 0)
+            {
+                <button type="button" class="@FilterClass(null, true)" @onclick="() => SelectFilter(null, true)">
+                    Отключённые <span>@InactiveServiceCount</span>
+                </button>
+            }
+        </nav>
+        @if (managementMode)
+        {
+            <button class="category-settings" type="button" @onclick="OpenCategoryDialog">Настроить категории</button>
+        }
     </div>
 
-    @if (isLoading)
-    {
-        <div class="state-panel" role="status">
-            <MudProgressCircular Indeterminate="true" Color="Color.Primary" />
-            <MudText>Загрузка сервисов…</MudText>
+    <section id="catalog" aria-busy="@isLoading.ToString().ToLowerInvariant()">
+        <div class="section-title">
+            <h2>@SelectedSectionTitle</h2>
+            <span>@FilteredServices.Count @CardCountLabel(FilteredServices.Count)</span>
         </div>
-    }
-    else if (loadFailed)
-    {
-        <MudAlert Severity="Severity.Error">
-            Не удалось загрузить сервисы. Попробуйте обновить страницу.
-        </MudAlert>
-    }
-    else if (services.Count == 0)
-    {
-        <MudPaper Class="state-panel" Outlined="true">
-            <MudIcon Icon="@Icons.Material.Filled.Inbox" Size="Size.Large" aria-hidden="true" />
-            <MudText Typo="Typo.h6">Активные сервисы не найдены</MudText>
-            <MudText>Добавьте сервис или выберите другую категорию.</MudText>
-        </MudPaper>
-    }
-    else
-    {
-        <div class="service-grid">
-            @foreach (ServiceDto service in services)
+
+        @if (isLoading)
+        {
+            <div class="service-grid" role="status" aria-label="Загрузка сервисов">
+                @for (int index = 0; index < 5; index++)
+                {
+                    <article class="service-card skeleton" aria-hidden="true"></article>
+                }
+            </div>
+        }
+        else if (loadFailed)
+        {
+            <div class="catalog-error" role="alert">
+                <MudIcon Icon="@Icons.Material.Filled.ErrorOutline" aria-hidden="true" />
+                <div>
+                    <strong>Не удалось загрузить сервисы</strong>
+                    <span>Попробуйте повторить загрузку каталога.</span>
+                </div>
+                <button type="button" @onclick="RetryLoadAsync">Повторить</button>
+            </div>
+        }
+        else if (FilteredServices.Count == 0)
+        {
+            <div class="catalog-empty">
+                <MudIcon Icon="@Icons.Material.Filled.SearchOff" aria-hidden="true" />
+                <h3>@(showInactive ? "Нет отключённых сервисов" : "Ничего не найдено")</h3>
+                <p>Измените запрос или выберите другую категорию.</p>
+                <button type="button" @onclick="ResetFilters">Показать все сервисы</button>
+            </div>
+        }
+        else
+        {
+            <div class="service-grid">
+                @foreach (ServiceDto service in FilteredServices)
+                {
+                    <ServiceCard Service="service"
+                                 ManagementMode="managementMode"
+                                 OnEdit="OpenEditServiceDialog"
+                                 OnToggle="ToggleServiceAsync"
+                                 OnDelete="DeleteServiceAsync"
+                                 @key="service.Id" />
+                }
+            </div>
+        }
+    </section>
+
+    <footer class="page-footer">
+        <span>Быстрый доступ к домашним сервисам</span>
+        <span>Home Services Dashboard</span>
+    </footer>
+</main>
+
+@if (serviceDialogOpen)
+{
+    <div class="dialog-backdrop" role="presentation" tabindex="-1" @onclick="CloseServiceDialog" @onkeydown="HandleDialogKeyDown">
+        <section class="catalog-dialog service-dialog" role="dialog" aria-modal="true" aria-labelledby="service-dialog-title" @onclick:stopPropagation="true">
+            <header>
+                <div>
+                    <p class="eyebrow">Каталог сервисов</p>
+                    <h2 id="service-dialog-title">@(serviceForm.Id is null ? "Новый сервис" : "Редактировать сервис")</h2>
+                </div>
+                <button class="dialog-close" type="button" @onclick="CloseServiceDialog" aria-label="Закрыть">
+                    <MudIcon Icon="@Icons.Material.Filled.Close" />
+                </button>
+            </header>
+
+            <div class="service-form-grid">
+                <MudTextField @bind-Value="serviceForm.Name" Label="Название" Required="true" MaxLength="100"
+                              Variant="Variant.Outlined" Error="@HasServiceError("Name")" ErrorText="@ServiceError("Name")" Class="wide" />
+                <MudTextField @bind-Value="serviceForm.Description" Label="Описание" MaxLength="500"
+                              Variant="Variant.Outlined" Error="@HasServiceError("Description")" ErrorText="@ServiceError("Description")" Class="wide" />
+                <MudTextField @bind-Value="serviceForm.Url" Label="URL-адрес" Required="true" MaxLength="2048" InputType="InputType.Url"
+                              Variant="Variant.Outlined" Error="@HasServiceError("Url")" ErrorText="@ServiceError("Url")" Class="wide" />
+                <MudSelect T="Guid?" @bind-Value="serviceForm.CategoryId" Label="Категория" Clearable="true" Variant="Variant.Outlined"
+                           Error="@HasServiceError("CategoryId")" ErrorText="@ServiceError("CategoryId")">
+                    @foreach (CategoryDto category in categories)
+                    {
+                        <MudSelectItem T="Guid?" Value="@category.Id">@category.Name</MudSelectItem>
+                    }
+                </MudSelect>
+                <MudSelect T="string" @bind-Value="serviceForm.Icon" Label="Иконка" Clearable="true" Variant="Variant.Outlined"
+                           Error="@HasServiceError("Icon")" ErrorText="@ServiceError("Icon")">
+                    @foreach (MudIconOption icon in MudIconCatalog.Options)
+                    {
+                        <MudSelectItem Value="@icon.Name"><MudIcon Icon="@icon.Value" Size="Size.Small" /> @icon.Label</MudSelectItem>
+                    }
+                </MudSelect>
+                <MudNumericField T="int" @bind-Value="serviceForm.SortOrder" Label="Порядок сортировки" Min="0" Variant="Variant.Outlined"
+                                 Error="@HasServiceError("SortOrder")" ErrorText="@ServiceError("SortOrder")" />
+                <fieldset class="accent-fieldset">
+                    <legend>Цвет карточки</legend>
+                    <div class="accent-options">
+                        @foreach (string accent in AccentOptions)
+                        {
+                            <button class="accent-choice accent-@accent" type="button" aria-label="Цвет @AccentLabel(accent)"
+                                    aria-pressed="@(serviceForm.Accent == accent)" @onclick="() => serviceForm.Accent = accent">
+                                <i></i>
+                            </button>
+                        }
+                    </div>
+                </fieldset>
+            </div>
+
+            <label class="activity-switch">
+                <input type="checkbox" @bind="serviceForm.IsActive" />
+                <i></i>
+                <span>
+                    <strong>Сервис включён</strong>
+                    <small>Отключённые карточки находятся в отдельной категории</small>
+                </span>
+            </label>
+
+            @foreach (UseCaseError error in serviceErrors.Where(error => string.IsNullOrEmpty(error.PropertyName)))
             {
-                <ServiceCard Service="service" @key="service.Id" />
+                <div class="form-error" role="alert">@error.Message</div>
             }
-        </div>
-    }
-</MudContainer>
+
+            <footer class="dialog-actions">
+                <button class="secondary-action" type="button" @onclick="CloseServiceDialog" disabled="@isSavingService">Отмена</button>
+                <button class="primary-action" type="button" @onclick="SaveServiceAsync" disabled="@isSavingService">
+                    @(isSavingService ? "Сохраняем…" : serviceForm.Id is null ? "Добавить сервис" : "Сохранить")
+                </button>
+            </footer>
+        </section>
+    </div>
+}
+
+@if (categoryDialogOpen)
+{
+    <div class="dialog-backdrop" role="presentation" tabindex="-1" @onclick="CloseCategoryDialog" @onkeydown="HandleDialogKeyDown">
+        <section class="catalog-dialog category-dialog" role="dialog" aria-modal="true" aria-labelledby="category-dialog-title" @onclick:stopPropagation="true">
+            <header>
+                <div>
+                    <p class="eyebrow">Фильтры каталога</p>
+                    <h2 id="category-dialog-title">Категории</h2>
+                </div>
+                <button class="dialog-close" type="button" @onclick="CloseCategoryDialog" aria-label="Закрыть">
+                    <MudIcon Icon="@Icons.Material.Filled.Close" />
+                </button>
+            </header>
+
+            <div class="category-editor">
+                <MudTextField @bind-Value="categoryForm.Name" Label="Название категории" MaxLength="100" Variant="Variant.Outlined"
+                              Error="@HasCategoryError("Name")" ErrorText="@CategoryError("Name")" />
+                <MudNumericField T="int" @bind-Value="categoryForm.SortOrder" Label="Порядок" Min="0" Variant="Variant.Outlined"
+                                 Error="@HasCategoryError("SortOrder")" ErrorText="@CategoryError("SortOrder")" />
+                <button class="primary-action" type="button" @onclick="SaveCategoryAsync">
+                    @(categoryForm.Id is null ? "Добавить" : "Сохранить")
+                </button>
+                @if (categoryForm.Id is not null)
+                {
+                    <button class="secondary-action" type="button" @onclick="ResetCategoryForm">Отмена</button>
+                }
+            </div>
+
+            @foreach (UseCaseError error in categoryErrors.Where(error => string.IsNullOrEmpty(error.PropertyName)))
+            {
+                <div class="form-error" role="alert">@error.Message</div>
+            }
+
+            <div class="category-list" aria-label="Существующие категории">
+                @foreach (CategoryDto category in categories)
+                {
+                    <div>
+                        <span><strong>@category.Name</strong><small>Порядок: @category.SortOrder</small></span>
+                        <span class="category-row-actions">
+                            <button type="button" @onclick="() => EditCategory(category)" aria-label="Редактировать категорию @category.Name">
+                                <MudIcon Icon="@Icons.Material.Filled.Edit" Size="Size.Small" />
+                            </button>
+                            <button class="danger" type="button" @onclick="() => DeleteCategoryAsync(category)" aria-label="Удалить категорию @category.Name">
+                                <MudIcon Icon="@Icons.Material.Filled.Delete" Size="Size.Small" />
+                            </button>
+                        </span>
+                    </div>
+                }
+                <div class="system-category">
+                    <span><strong>Отключённые</strong><small>Системная категория</small></span>
+                </div>
+            </div>
+        </section>
+    </div>
+}
 
 @code {
+    private static readonly IReadOnlyList<string> AccentOptions =
+        [ServiceAccent.Blue, ServiceAccent.Mint, ServiceAccent.Amber, ServiceAccent.Violet, ServiceAccent.Sky];
+
     private readonly CancellationTokenSource cancellationTokenSource = new();
     private IReadOnlyList<ServiceDto> services = [];
     private IReadOnlyList<CategoryDto> categories = [];
+    private IReadOnlyList<UseCaseError> serviceErrors = [];
+    private IReadOnlyList<UseCaseError> categoryErrors = [];
+    private ServiceFormModel serviceForm = new();
+    private CategoryFormModel categoryForm = new();
     private Guid? selectedCategoryId;
+    private string searchTerm = string.Empty;
+    private bool showInactive;
+    private bool managementMode;
+    private bool serviceDialogOpen;
+    private bool categoryDialogOpen;
     private bool isLoading = true;
     private bool loadFailed;
+    private bool isSavingService;
 
-    protected override async Task OnInitializedAsync()
+    [SupplyParameterFromQuery(Name = "manage")]
+    public bool ManageQuery { get; set; }
+
+    private int ActiveServiceCount => services.Count(service => service.IsActive);
+
+    private int InactiveServiceCount => services.Count - ActiveServiceCount;
+
+    private IReadOnlyList<ServiceDto> FilteredServices => services
+        .Where(service => showInactive ? !service.IsActive : service.IsActive)
+        .Where(service => selectedCategoryId is null || service.CategoryId == selectedCategoryId)
+        .Where(MatchesSearch)
+        .ToArray();
+
+    private string SelectedSectionTitle => showInactive
+        ? "Отключённые"
+        : categories.FirstOrDefault(category => category.Id == selectedCategoryId)?.Name ?? "Ваши сервисы";
+
+    protected override async Task OnInitializedAsync() => await LoadCatalogAsync();
+
+    protected override void OnParametersSet() => managementMode = ManageQuery;
+
+    private async Task LoadCatalogAsync(bool showLoading = true)
     {
+        if (showLoading)
+        {
+            isLoading = true;
+        }
+
         try
         {
+            services = await GetServices.HandleAsync(new GetServicesQuery(IncludeInactive: true), cancellationTokenSource.Token);
             categories = await GetCategories.HandleAsync(cancellationTokenSource.Token);
-            await LoadServicesAsync();
-        }
-        catch (OperationCanceledException) when (cancellationTokenSource.IsCancellationRequested)
-        {
-        }
-        catch (Exception exception)
-        {
-            UiLog.DashboardLoadingFailed(Logger, exception);
-            loadFailed = true;
-            isLoading = false;
-        }
-    }
+            if (selectedCategoryId is Guid id && categories.All(category => category.Id != id))
+            {
+                selectedCategoryId = null;
+            }
 
-    private async Task OnCategoryChangedAsync(Guid? categoryId)
-    {
-        selectedCategoryId = categoryId;
-        await LoadServicesAsync();
-    }
-
-    private async Task LoadServicesAsync()
-    {
-        isLoading = true;
-        loadFailed = false;
-
-        try
-        {
-            services = await GetServices.HandleAsync(
-                new GetServicesQuery(CategoryId: selectedCategoryId),
-                cancellationTokenSource.Token);
+            loadFailed = false;
         }
         catch (OperationCanceledException) when (cancellationTokenSource.IsCancellationRequested)
         {
@@ -120,9 +347,314 @@
         }
     }
 
+    private Task RetryLoadAsync() => LoadCatalogAsync();
+
+    private void ToggleManagementMode() => Navigation.NavigateTo(managementMode ? "/" : "/?manage=true");
+
+    private void SelectFilter(Guid? categoryId, bool inactive)
+    {
+        selectedCategoryId = categoryId;
+        showInactive = inactive;
+    }
+
+    private string FilterClass(Guid? categoryId, bool inactive) =>
+        selectedCategoryId == categoryId && showInactive == inactive ? "active" : string.Empty;
+
+    private bool MatchesSearch(ServiceDto service)
+    {
+        string term = searchTerm.Trim();
+        return term.Length == 0 ||
+            service.Name.Contains(term, StringComparison.CurrentCultureIgnoreCase) ||
+            (service.Description?.Contains(term, StringComparison.CurrentCultureIgnoreCase) ?? false) ||
+            (service.CategoryName?.Contains(term, StringComparison.CurrentCultureIgnoreCase) ?? false);
+    }
+
+    private void ResetFilters()
+    {
+        searchTerm = string.Empty;
+        selectedCategoryId = null;
+        showInactive = false;
+    }
+
+    private void OpenCreateServiceDialog()
+    {
+        serviceErrors = [];
+        serviceForm = new ServiceFormModel { CategoryId = categories.FirstOrDefault()?.Id };
+        serviceDialogOpen = true;
+    }
+
+    private void OpenEditServiceDialog(ServiceDto service)
+    {
+        serviceErrors = [];
+        serviceForm = new ServiceFormModel
+        {
+            Id = service.Id,
+            Name = service.Name,
+            Description = service.Description,
+            Url = service.Url,
+            CategoryId = service.CategoryId,
+            Icon = service.Icon,
+            Accent = service.Accent,
+            SortOrder = service.SortOrder,
+            IsActive = service.IsActive,
+        };
+        serviceDialogOpen = true;
+    }
+
+    private void CloseServiceDialog()
+    {
+        if (!isSavingService)
+        {
+            serviceDialogOpen = false;
+            serviceErrors = [];
+        }
+    }
+
+    private async Task SaveServiceAsync()
+    {
+        serviceErrors = [];
+        isSavingService = true;
+
+        try
+        {
+            UseCaseResult<ServiceDto> result = serviceForm.Id is Guid id
+                ? await UpdateService.HandleAsync(
+                    new UpdateServiceCommand(id, serviceForm.Name, serviceForm.Description, serviceForm.Url,
+                        serviceForm.CategoryId, serviceForm.Icon, serviceForm.SortOrder, serviceForm.Accent),
+                    cancellationTokenSource.Token)
+                : await CreateService.HandleAsync(
+                    new CreateServiceCommand(serviceForm.Name, serviceForm.Description, serviceForm.Url,
+                        serviceForm.CategoryId, serviceForm.Icon, serviceForm.SortOrder, serviceForm.Accent),
+                    cancellationTokenSource.Token);
+
+            if (!result.IsSuccess)
+            {
+                serviceErrors = result.Errors ?? [];
+                return;
+            }
+
+            ServiceDto savedService = result.Value!;
+            if (savedService.IsActive != serviceForm.IsActive)
+            {
+                UseCaseResult<ServiceDto> toggleResult = await ToggleServiceActivity.HandleAsync(
+                    new ToggleServiceActivityCommand(savedService.Id, serviceForm.IsActive),
+                    cancellationTokenSource.Token);
+                if (!toggleResult.IsSuccess)
+                {
+                    serviceErrors = toggleResult.Errors ?? [new UseCaseError(string.Empty, "Не удалось изменить статус сервиса.")];
+                    await LoadCatalogAsync(showLoading: false);
+                    return;
+                }
+            }
+
+            Snackbar.Add("Сервис сохранён.", Severity.Success);
+            serviceDialogOpen = false;
+            await LoadCatalogAsync(showLoading: false);
+        }
+        catch (OperationCanceledException) when (cancellationTokenSource.IsCancellationRequested)
+        {
+        }
+        catch (Exception exception)
+        {
+            UiLog.CatalogOperationFailed(Logger, exception);
+            serviceErrors = [new UseCaseError(string.Empty, "Не удалось сохранить сервис.")];
+        }
+        finally
+        {
+            isSavingService = false;
+        }
+    }
+
+    private async Task ToggleServiceAsync(ServiceDto service)
+    {
+        try
+        {
+            UseCaseResult<ServiceDto> result = await ToggleServiceActivity.HandleAsync(
+                new ToggleServiceActivityCommand(service.Id, !service.IsActive), cancellationTokenSource.Token);
+            if (!result.IsSuccess)
+            {
+                Snackbar.Add(result.Errors?.FirstOrDefault()?.Message ?? "Не удалось изменить статус.", Severity.Error);
+                return;
+            }
+
+            await LoadCatalogAsync(showLoading: false);
+        }
+        catch (OperationCanceledException) when (cancellationTokenSource.IsCancellationRequested)
+        {
+        }
+        catch (Exception exception)
+        {
+            UiLog.CatalogOperationFailed(Logger, exception);
+            Snackbar.Add("Не удалось изменить статус сервиса.", Severity.Error);
+        }
+    }
+
+    private async Task DeleteServiceAsync(ServiceDto service)
+    {
+        bool? confirmed = await DialogService.ShowMessageBoxAsync(
+            "Удаление сервиса", $"Удалить сервис «{service.Name}»? Это действие нельзя отменить.",
+            yesText: "Удалить", cancelText: "Отмена");
+        if (confirmed is not true)
+        {
+            return;
+        }
+
+        try
+        {
+            UseCaseResult<Guid> result = await DeleteService.HandleAsync(new DeleteServiceCommand(service.Id), cancellationTokenSource.Token);
+            if (!result.IsSuccess)
+            {
+                Snackbar.Add(result.Errors?.FirstOrDefault()?.Message ?? "Не удалось удалить сервис.", Severity.Error);
+                return;
+            }
+
+            Snackbar.Add("Сервис удалён.", Severity.Success);
+            await LoadCatalogAsync(showLoading: false);
+        }
+        catch (OperationCanceledException) when (cancellationTokenSource.IsCancellationRequested)
+        {
+        }
+        catch (Exception exception)
+        {
+            UiLog.CatalogOperationFailed(Logger, exception);
+            Snackbar.Add("Не удалось удалить сервис.", Severity.Error);
+        }
+    }
+
+    private void OpenCategoryDialog()
+    {
+        ResetCategoryForm();
+        categoryDialogOpen = true;
+    }
+
+    private void CloseCategoryDialog()
+    {
+        categoryDialogOpen = false;
+        ResetCategoryForm();
+    }
+
+    private async Task SaveCategoryAsync()
+    {
+        categoryErrors = [];
+
+        try
+        {
+            UseCaseResult<CategoryDto> result = categoryForm.Id is Guid id
+                ? await UpdateCategory.HandleAsync(new UpdateCategoryCommand(id, categoryForm.Name, categoryForm.SortOrder), cancellationTokenSource.Token)
+                : await CreateCategory.HandleAsync(new CreateCategoryCommand(categoryForm.Name, categoryForm.SortOrder), cancellationTokenSource.Token);
+            if (!result.IsSuccess)
+            {
+                categoryErrors = result.Errors ?? [];
+                return;
+            }
+
+            Snackbar.Add("Категория сохранена.", Severity.Success);
+            ResetCategoryForm();
+            await LoadCatalogAsync(showLoading: false);
+        }
+        catch (OperationCanceledException) when (cancellationTokenSource.IsCancellationRequested)
+        {
+        }
+        catch (Exception exception)
+        {
+            UiLog.CatalogOperationFailed(Logger, exception);
+            categoryErrors = [new UseCaseError(string.Empty, "Не удалось сохранить категорию.")];
+        }
+    }
+
+    private void EditCategory(CategoryDto category)
+    {
+        categoryErrors = [];
+        categoryForm = new CategoryFormModel { Id = category.Id, Name = category.Name, SortOrder = category.SortOrder };
+    }
+
+    private async Task DeleteCategoryAsync(CategoryDto category)
+    {
+        bool? confirmed = await DialogService.ShowMessageBoxAsync(
+            "Удаление категории", $"Удалить категорию «{category.Name}»?", yesText: "Удалить", cancelText: "Отмена");
+        if (confirmed is not true)
+        {
+            return;
+        }
+
+        try
+        {
+            UseCaseResult<Guid> result = await DeleteCategory.HandleAsync(new DeleteCategoryCommand(category.Id), cancellationTokenSource.Token);
+            if (!result.IsSuccess)
+            {
+                Snackbar.Add(result.Errors?.FirstOrDefault()?.Message ?? "Не удалось удалить категорию.", Severity.Error);
+                return;
+            }
+
+            Snackbar.Add("Категория удалена.", Severity.Success);
+            ResetCategoryForm();
+            await LoadCatalogAsync(showLoading: false);
+        }
+        catch (OperationCanceledException) when (cancellationTokenSource.IsCancellationRequested)
+        {
+        }
+        catch (Exception exception)
+        {
+            UiLog.CatalogOperationFailed(Logger, exception);
+            Snackbar.Add("Не удалось удалить категорию.", Severity.Error);
+        }
+    }
+
+    private void ResetCategoryForm()
+    {
+        categoryForm = new CategoryFormModel();
+        categoryErrors = [];
+    }
+
+    private void HandleDialogKeyDown(KeyboardEventArgs args)
+    {
+        if (args.Key == "Escape")
+        {
+            CloseServiceDialog();
+            CloseCategoryDialog();
+        }
+    }
+
+    private bool HasServiceError(string propertyName) => serviceErrors.Any(error => error.PropertyName == propertyName);
+    private string? ServiceError(string propertyName) => serviceErrors.FirstOrDefault(error => error.PropertyName == propertyName)?.Message;
+    private bool HasCategoryError(string propertyName) => categoryErrors.Any(error => error.PropertyName == propertyName);
+    private string? CategoryError(string propertyName) => categoryErrors.FirstOrDefault(error => error.PropertyName == propertyName)?.Message;
+
+    private static string ServiceCountLabel(int count) => count == 1 ? "сервис" : count is >= 2 and <= 4 ? "сервиса" : "сервисов";
+    private static string CardCountLabel(int count) => count == 1 ? "карточка" : count is >= 2 and <= 4 ? "карточки" : "карточек";
+    private static string AccentLabel(string accent) => accent switch
+    {
+        ServiceAccent.Blue => "синий",
+        ServiceAccent.Mint => "мятный",
+        ServiceAccent.Amber => "янтарный",
+        ServiceAccent.Violet => "фиолетовый",
+        ServiceAccent.Sky => "голубой",
+        _ => accent,
+    };
+
     public void Dispose()
     {
         cancellationTokenSource.Cancel();
         cancellationTokenSource.Dispose();
+    }
+
+    private sealed class ServiceFormModel
+    {
+        public Guid? Id { get; init; }
+        public string Name { get; set; } = string.Empty;
+        public string? Description { get; set; }
+        public string Url { get; set; } = "https://";
+        public Guid? CategoryId { get; set; }
+        public string? Icon { get; set; }
+        public string Accent { get; set; } = ServiceAccent.Default;
+        public int SortOrder { get; set; }
+        public bool IsActive { get; set; } = true;
+    }
+
+    private sealed class CategoryFormModel
+    {
+        public Guid? Id { get; init; }
+        public string Name { get; set; } = string.Empty;
+        public int SortOrder { get; set; }
     }
 }

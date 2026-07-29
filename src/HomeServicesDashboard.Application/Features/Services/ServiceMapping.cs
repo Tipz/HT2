@@ -13,6 +13,7 @@ internal static class ServiceMapping
             service.CategoryId,
             service.Category?.Name,
             service.Icon,
+            service.Accent,
             service.IsActive,
             service.SortOrder,
             service.CreatedAtUtc,

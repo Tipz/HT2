@@ -1,35 +1,89 @@
 @using HomeServicesDashboard.Application.Features.Services
 
-<MudCard Class="service-card" Outlined="true">
-    <MudCardHeader>
-        <CardHeaderAvatar>
-            <MudAvatar Color="Color.Primary" Variant="Variant.Filled">
-                <MudIcon Icon="@MudIconCatalog.Resolve(Service.Icon)" aria-hidden="true" />
-            </MudAvatar>
-        </CardHeaderAvatar>
-        <CardHeaderContent>
-            <MudText Typo="Typo.h6">@Service.Name</MudText>
-            @if (!string.IsNullOrWhiteSpace(Service.CategoryName))
-            {
-                <MudText Typo="Typo.caption">@Service.CategoryName</MudText>
-            }
-        </CardHeaderContent>
-    </MudCardHeader>
-    <MudCardContent Class="service-card-content">
-        @if (!string.IsNullOrWhiteSpace(Service.Description))
-        {
-            <MudText Typo="Typo.body2">@Service.Description</MudText>
-        }
-    </MudCardContent>
-    <MudCardActions>
-        <a class="service-link" href="@Service.Url" target="_blank" rel="noopener noreferrer">
-            Открыть сервис
-            <MudIcon Icon="@Icons.Material.Filled.OpenInNew" Size="Size.Small" aria-hidden="true" />
+<article class="service-card accent-@Service.Accent @(Service.IsActive ? string.Empty : "disabled") @(ManagementMode ? "editable" : string.Empty)">
+    @if (ManagementMode)
+    {
+        <button class="service-card-main service-card-edit" type="button" @onclick="EditAsync" aria-label="Редактировать @Service.Name">
+            <ServiceCardSummary Service="Service" />
+        </button>
+        <footer class="service-card-footer">
+            <span class="service-badge">@(Service.IsActive ? Service.CategoryName ?? "Без категории" : "Отключённые")</span>
+            <div class="manage-actions">
+                <button type="button" @onclick="ToggleAsync" aria-label="@(Service.IsActive ? $"Отключить {Service.Name}" : $"Включить {Service.Name}")">
+                    <MudIcon Icon="@(Service.IsActive ? Icons.Material.Filled.VisibilityOff : Icons.Material.Filled.Visibility)" Size="Size.Small" />
+                </button>
+                <button type="button" @onclick="EditAsync" aria-label="Редактировать @Service.Name">
+                    <MudIcon Icon="@Icons.Material.Filled.Edit" Size="Size.Small" />
+                </button>
+                <button class="danger" type="button" @onclick="DeleteAsync" aria-label="Удалить @Service.Name">
+                    <MudIcon Icon="@Icons.Material.Filled.Delete" Size="Size.Small" />
+                </button>
+            </div>
+            <details class="mobile-actions">
+                <summary aria-label="Действия с @Service.Name">
+                    <MudIcon Icon="@Icons.Material.Filled.MoreVert" />
+                </summary>
+                <div class="mobile-menu-panel">
+                    <button type="button" @onclick="ToggleAsync">
+                        <MudIcon Icon="@(Service.IsActive ? Icons.Material.Filled.VisibilityOff : Icons.Material.Filled.Visibility)" Size="Size.Small" />
+                        @(Service.IsActive ? "Отключить" : "Включить")
+                    </button>
+                    <button type="button" @onclick="EditAsync">
+                        <MudIcon Icon="@Icons.Material.Filled.Edit" Size="Size.Small" />
+                        Редактировать
+                    </button>
+                    <button class="danger" type="button" @onclick="DeleteAsync">
+                        <MudIcon Icon="@Icons.Material.Filled.Delete" Size="Size.Small" />
+                        Удалить
+                    </button>
+                </div>
+            </details>
+        </footer>
+    }
+    else if (Service.IsActive)
+    {
+        <a class="service-link" href="@Service.Url" target="_blank" rel="noopener noreferrer" aria-label="Открыть @Service.Name">
+            <div class="service-card-main">
+                <ServiceCardSummary Service="Service" />
+            </div>
+            <footer class="service-card-footer">
+                <span class="service-badge">@(Service.CategoryName ?? "Без категории")</span>
+                <span class="open-service" aria-hidden="true">
+                    <MudIcon Icon="@Icons.Material.Filled.NorthEast" Size="Size.Small" />
+                </span>
+            </footer>
         </a>
-    </MudCardActions>
-</MudCard>
+    }
+    else
+    {
+        <div class="service-card-main">
+            <ServiceCardSummary Service="Service" />
+        </div>
+        <footer class="service-card-footer">
+            <span class="service-badge">Отключённые</span>
+        </footer>
+    }
+</article>
 
 @code {
     [Parameter, EditorRequired]
     public ServiceDto Service { get; set; } = null!;
+
+    [Parameter]
+    public bool ManagementMode { get; set; }
+
+    [Parameter]
+    public EventCallback<ServiceDto> OnEdit { get; set; }
+
+    [Parameter]
+    public EventCallback<ServiceDto> OnToggle { get; set; }
+
+    [Parameter]
+    public EventCallback<ServiceDto> OnDelete { get; set; }
+
+    private Task EditAsync() => OnEdit.InvokeAsync(Service);
+
+    private Task ToggleAsync() => OnToggle.InvokeAsync(Service);
+
+    private Task DeleteAsync() => OnDelete.InvokeAsync(Service);
 }

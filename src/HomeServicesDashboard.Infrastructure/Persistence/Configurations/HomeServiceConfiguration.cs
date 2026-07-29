@@ -34,6 +34,11 @@ internal sealed class HomeServiceConfiguration : IEntityTypeConfiguration<HomeSe
         builder.Property(service => service.Icon)
             .HasMaxLength(ModelLimits.ServiceIcon);
 
+        builder.Property(service => service.Accent)
+            .HasMaxLength(ModelLimits.ServiceAccent)
+            .HasDefaultValue(ServiceAccent.Default)
+            .IsRequired();
+
         builder.Property(service => service.CreatedAtUtc).IsRequired();
         builder.Property(service => service.UpdatedAtUtc).IsRequired();
 

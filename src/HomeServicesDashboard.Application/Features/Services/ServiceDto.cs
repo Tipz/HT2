@@ -8,6 +8,7 @@ public sealed record ServiceDto(
     Guid? CategoryId,
     string? CategoryName,
     string? Icon,
+    string Accent,
     bool IsActive,
     int SortOrder,
     DateTimeOffset CreatedAtUtc,

@@ -15,6 +15,7 @@ internal static class ServiceValidationRules
         Expression<Func<T, string?>> description,
         Expression<Func<T, string>> url,
         Expression<Func<T, string?>> icon,
+        Expression<Func<T, string>> accent,
         Expression<Func<T, int>> sortOrder)
     {
         Func<T, string?> iconAccessor = icon.Compile();
@@ -41,6 +42,13 @@ internal static class ServiceValidationRules
             .When(request => !string.IsNullOrWhiteSpace(iconAccessor(request)))
             .WithMessage("Icon must be a MudBlazor Material icon name.")
             .WithName("Icon");
+
+        validator.RuleFor(accent)
+            .NotEmpty()
+            .MaximumLength(ModelLimits.ServiceAccent)
+            .Must(ServiceAccent.IsAllowed)
+            .WithMessage("Accent must be one of the supported values.")
+            .WithName("Accent");
 
         validator.RuleFor(sortOrder)
             .GreaterThanOrEqualTo(0)

@@ -1,12 +1,10 @@
 using Bunit;
+using HomeServicesDashboard.Application;
 using HomeServicesDashboard.Application.Abstractions;
-using HomeServicesDashboard.Application.Features.Categories.GetCategories;
-using HomeServicesDashboard.Application.Features.Services.GetServices;
 using HomeServicesDashboard.Domain.Categories;
 using HomeServicesDashboard.Domain.Services;
 using HomeServicesDashboard.Web.Components.Pages;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging.Abstractions;
 using MudBlazor.Services;
 
 namespace HomeServicesDashboard.ComponentTests;
@@ -19,9 +17,10 @@ public sealed class HomeLoadingFailureTests
         await using var context = new BunitContext();
         context.JSInterop.Mode = JSRuntimeMode.Loose;
         context.Services.AddMudServices();
-        context.Services.AddSingleton(new GetCategoriesHandler(new EmptyCategoryStore()));
-        context.Services.AddSingleton(new GetServicesHandler(new ThrowingHomeServiceStore()));
-        context.Services.AddSingleton(NullLogger<Home>.Instance);
+        context.Services.AddLogging();
+        context.Services.AddApplication();
+        context.Services.AddSingleton<ICategoryStore>(new EmptyCategoryStore());
+        context.Services.AddSingleton<IHomeServiceStore>(new ThrowingHomeServiceStore());
 
         var component = context.Render<Home>();
 

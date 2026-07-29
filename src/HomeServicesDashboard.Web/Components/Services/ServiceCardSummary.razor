@@ -1,0 +1,21 @@
+@using HomeServicesDashboard.Application.Features.Services
+
+<span class="service-icon" aria-hidden="true">
+    <MudIcon Icon="@MudIconCatalog.Resolve(Service.Icon)" />
+</span>
+<span class="service-copy">
+    <span class="service-status">
+        <i></i>
+        @(Service.IsActive ? "Локальный" : "Отключён")
+    </span>
+    <span class="service-name">@Service.Name</span>
+    @if (!string.IsNullOrWhiteSpace(Service.Description))
+    {
+        <span class="service-description">@Service.Description</span>
+    }
+</span>
+
+@code {
+    [Parameter, EditorRequired]
+    public ServiceDto Service { get; set; } = null!;
+}

@@ -15,7 +15,8 @@ public sealed record UpdateServiceCommand(
     string Url,
     Guid? CategoryId,
     string? Icon,
-    int SortOrder);
+    int SortOrder,
+    string Accent = ServiceAccent.Default);
 
 public sealed class UpdateServiceValidator : AbstractValidator<UpdateServiceCommand>
 {
@@ -28,6 +29,7 @@ public sealed class UpdateServiceValidator : AbstractValidator<UpdateServiceComm
             request => request.Description,
             request => request.Url,
             request => request.Icon,
+            request => request.Accent,
             request => request.SortOrder);
     }
 }
@@ -83,7 +85,8 @@ public sealed class UpdateServiceHandler(
             command.CategoryId,
             command.Icon,
             command.SortOrder,
-            timeProvider.GetUtcNow());
+            timeProvider.GetUtcNow(),
+            command.Accent);
 
         services.Update(service);
         if (await services.SaveChangesAsync(cancellationToken) == PersistenceResult.Conflict)

@@ -16,7 +16,8 @@ public sealed class HomeServiceTests
             null,
             null,
             3,
-            timestamp);
+            timestamp,
+            ServiceAccent.Violet);
 
         Assert.Equal("Media", service.Name);
         Assert.Equal("MEDIA", service.NormalizedName);
@@ -24,6 +25,7 @@ public sealed class HomeServiceTests
         Assert.Equal("https://example.com/", service.Url);
         Assert.Equal(TimeSpan.Zero, service.CreatedAtUtc.Offset);
         Assert.True(service.IsActive);
+        Assert.Equal(ServiceAccent.Violet, service.Accent);
     }
 
     [Fact]

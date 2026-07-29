@@ -1,5 +1,6 @@
 using Bunit;
 using HomeServicesDashboard.Application.Features.Services;
+using HomeServicesDashboard.Domain.Services;
 using HomeServicesDashboard.Web.Components.Services;
 
 namespace HomeServicesDashboard.ComponentTests;
@@ -28,8 +29,8 @@ public sealed class ServiceCardTests : IDisposable
 
         var component = context.Render<ServiceCard>(parameters => parameters.Add(card => card.Service, service));
 
-        Assert.DoesNotContain("<script>", component.Markup, StringComparison.Ordinal);
-        Assert.Contains("&lt;script&gt;", component.Markup, StringComparison.Ordinal);
+        Assert.Empty(component.FindAll("script"));
+        Assert.Equal(service.Name, component.Find(".service-name").TextContent);
     }
 
     public void Dispose() => context.Dispose();
@@ -43,6 +44,7 @@ public sealed class ServiceCardTests : IDisposable
             null,
             null,
             null,
+            ServiceAccent.Blue,
             true,
             0,
             DateTimeOffset.UtcNow,

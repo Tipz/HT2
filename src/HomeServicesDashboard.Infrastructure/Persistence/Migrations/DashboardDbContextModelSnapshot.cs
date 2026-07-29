@@ -50,6 +50,13 @@ namespace HomeServicesDashboard.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Accent")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("blue");
+
                     b.Property<Guid?>("CategoryId")
                         .HasColumnType("TEXT");
 

@@ -14,7 +14,8 @@ public sealed record CreateServiceCommand(
     string Url,
     Guid? CategoryId,
     string? Icon,
-    int SortOrder = 0);
+    int SortOrder = 0,
+    string Accent = ServiceAccent.Default);
 
 public sealed class CreateServiceValidator : AbstractValidator<CreateServiceCommand>
 {
@@ -24,6 +25,7 @@ public sealed class CreateServiceValidator : AbstractValidator<CreateServiceComm
         request => request.Description,
         request => request.Url,
         request => request.Icon,
+        request => request.Accent,
         request => request.SortOrder);
 }
 
@@ -72,7 +74,8 @@ public sealed class CreateServiceHandler(
             command.CategoryId,
             command.Icon,
             command.SortOrder,
-            timeProvider.GetUtcNow());
+            timeProvider.GetUtcNow(),
+            command.Accent);
 
         services.Add(service);
         if (await services.SaveChangesAsync(cancellationToken) == PersistenceResult.Conflict)
