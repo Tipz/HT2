@@ -2,6 +2,8 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0.302 AS build
 WORKDIR /source
 
 COPY global.json Directory.Build.props Directory.Packages.props HomeServicesDashboard.slnx ./
+RUN test "$(dotnet --version)" = "$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' global.json)"
+
 COPY src/HomeServicesDashboard.Domain/HomeServicesDashboard.Domain.csproj src/HomeServicesDashboard.Domain/
 COPY src/HomeServicesDashboard.Application/HomeServicesDashboard.Application.csproj src/HomeServicesDashboard.Application/
 COPY src/HomeServicesDashboard.Infrastructure/HomeServicesDashboard.Infrastructure.csproj src/HomeServicesDashboard.Infrastructure/
@@ -17,6 +19,8 @@ RUN dotnet publish src/HomeServicesDashboard.Web/HomeServicesDashboard.Web.cspro
     --no-restore \
     --output /app/publish \
     /p:UseAppHost=false
+RUN test -f /app/publish/wwwroot/_framework/blazor.web.js \
+    && test -f /app/publish/HomeServicesDashboard.Web.staticwebassets.endpoints.json
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0.10 AS final
 WORKDIR /app

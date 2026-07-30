@@ -192,6 +192,7 @@ docker compose up -d
 - добавлять `HEALTHCHECK` только при наличии проверенного health endpoint;
 - корректно обрабатывать graceful shutdown и cancellation;
 - передавать database provider и connection string через environment, не встраивая их в image.
+- Версии .NET SDK и ASP.NET Core runtime в `Dockerfile` должны быть явно зафиксированы и согласованы с `global.json`. Docker build должен завершаться ошибкой, если `blazor.web.js` или manifest статических ресурсов отсутствует в publish-каталоге.
 
 После создания Docker-сценария добавить в раздел 12 проверенные build/run или Compose-команды и проверить сохранность данных после пересоздания container.
 
