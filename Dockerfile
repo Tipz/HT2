@@ -22,8 +22,8 @@ RUN dotnet publish src/HomeServicesDashboard.Web/HomeServicesDashboard.Web.cspro
 
     
 RUN test -s /app/publish/wwwroot/_framework/blazor.web.js \
-    && test -s /app/publish/HomeServiceMonitor.staticwebassets.endpoints.json \
-    && grep -q '"Route":"_framework/blazor.web.js"' /app/publish/HomeServiceMonitor.staticwebassets.endpoints.json
+    && test -s /app/publish/HomeServicesDashboard.staticwebassets.endpoints.json \
+    && grep -q '"Route":"_framework/blazor.web.js"' /app/publish/HomeServicesDashboard.staticwebassets.endpoints.json
 
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0.10 AS final
