@@ -19,12 +19,27 @@ RUN dotnet publish src/HomeServicesDashboard.Web/HomeServicesDashboard.Web.cspro
     --no-restore \
     --output /app/publish \
     /p:UseAppHost=false
-
-    
-RUN test -s /app/publish/wwwroot/_framework/blazor.web.js \
-    && test -s /app/publish/HomeServicesDashboard.staticwebassets.endpoints.json \
-    && grep -q '"Route":"_framework/blazor.web.js"' /app/publish/HomeServicesDashboard.staticwebassets.endpoints.json
-
+RUN set -eu; \
+    blazor_asset=/app/publish/wwwroot/_framework/blazor.web.js; \
+    framework_asset=/root/.nuget/packages/microsoft.aspnetcore.app.internal.assets/10.0.10/_framework/blazor.web.js; \
+    manifest=/app/publish/HomeServicesDashboard.Web.staticwebassets.endpoints.json; \
+    if [ ! -s "$blazor_asset" ] && [ -s "$framework_asset" ]; then \
+        echo "Restoring blazor.web.js from Microsoft.AspNetCore.App.Internal.Assets 10.0.10"; \
+        mkdir -p "$(dirname "$blazor_asset")"; \
+        cp "$framework_asset" "$blazor_asset"; \
+    fi; \
+    if [ ! -s "$blazor_asset" ]; then \
+        echo "Required Blazor Server asset is missing: $blazor_asset" >&2; \
+        exit 1; \
+    fi; \
+    if [ ! -s "$manifest" ]; then \
+        echo "Static web assets manifest is missing or empty: $manifest" >&2; \
+        exit 1; \
+    fi; \
+    if ! grep -Fq '"Route":"_framework/blazor.web.js"' "$manifest"; then \
+        echo "Route _framework/blazor.web.js is missing from $manifest" >&2; \
+        exit 1; \
+    fi
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0.10 AS final
 WORKDIR /app
