@@ -20,6 +20,7 @@ public sealed class ServiceCardTests : IDisposable
         Assert.Equal("_blank", link.GetAttribute("target"));
         Assert.Equal("noopener noreferrer", link.GetAttribute("rel"));
         Assert.Equal(service.Url, link.GetAttribute("href"));
+        Assert.Equal("example.com", component.Find(".service-address").TextContent);
     }
 
     [Fact]
@@ -31,6 +32,18 @@ public sealed class ServiceCardTests : IDisposable
 
         Assert.Empty(component.FindAll("script"));
         Assert.Equal(service.Name, component.Find(".service-name").TextContent);
+    }
+
+    [Fact]
+    public void RenderDoesNotNavigateToUnsafeUrl()
+    {
+        ServiceDto service = CreateService("Unsafe", "javascript:alert(1)");
+
+        var component = context.Render<ServiceCard>(parameters => parameters.Add(card => card.Service, service));
+
+        Assert.Empty(component.FindAll("a.service-link"));
+        Assert.Contains("Ссылка недоступна", component.Markup, StringComparison.Ordinal);
+        Assert.Equal("Адрес недоступен", component.Find(".service-address").TextContent);
     }
 
     public void Dispose() => context.Dispose();

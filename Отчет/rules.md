@@ -28,7 +28,7 @@
 14. Предпочитай ясный и прямолинейный код компактным трюкам. Комментарии добавляй только для объяснения причины или нетривиального ограничения, а не для пересказа кода.
 15. Для новых UTC-меток времени используй `DateTimeOffset`; не смешивай локальное время и UTC в доменной модели или persistence-коде.
 16. Логируй через `ILogger<T>` и structured message templates, например `logger.LogInformation("Service {ServiceId} updated", serviceId)`, без интерполяции строки шаблона.
-17. В Blazor используй компоненты и design tokens MudBlazor, обеспечивай адаптивность, видимый keyboard focus, корректные labels, состояния loading/empty/error и безопасные внешние ссылки.
+17. В Blazor используй компоненты и design tokens MudBlazor, обеспечивай адаптивность, корректные labels, состояния loading/empty/error и безопасные внешние ссылки.
 18. Для ожидаемых исходов — validation failure, not found и conflict — используй явные result-типы, а не исключения как обычный control flow.
 19. При изменении поведения добавляй или обновляй тесты: unit-тесты для правил и validators, SQLite integration tests для persistence, bUnit-тесты для критичных Blazor-компонентов.
 

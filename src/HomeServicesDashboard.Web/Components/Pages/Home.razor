@@ -33,7 +33,7 @@
         <a class="brand" href="#catalog" aria-label="Перейти к каталогу сервисов">
             <span class="home-mark" aria-hidden="true"><i></i></span>
             <span>
-                <strong>Домашние сервисы</strong>
+                <strong>Home Services Dashboard</strong>
                 <small>@ActiveServiceCount @ServiceCountLabel(ActiveServiceCount) доступны</small>
             </span>
         </a>
@@ -43,7 +43,8 @@
                 <input type="search" @bind="searchTerm" @bind:event="oninput" placeholder="Найти сервис…" />
                 <MudIcon Icon="@Icons.Material.Filled.Search" aria-hidden="true" />
             </label>
-            <button class="secondary-action @(managementMode ? "selected" : string.Empty)" type="button" @onclick="ToggleManagementMode">
+            <button class="secondary-action @(managementMode ? "selected" : string.Empty)" type="button"
+                    aria-pressed="@managementMode" @onclick="ToggleManagementMode">
                 @(managementMode ? "Готово" : "Управление")
             </button>
             <button class="primary-action" type="button" @onclick="OpenCreateServiceDialog">
@@ -58,23 +59,26 @@
         <h1>@(managementMode ? "Настройте свой каталог" : "Всё нужное — в одном месте")</h1>
         <p>
             @(managementMode
-                ? "Нажмите на карточку, чтобы изменить её. Управление доступно внутри домашней сети."
-                : "Быстрый доступ к сервисам дома и за его пределами.")
+                ? $"Нажмите на карточку, чтобы изменить её. В каталоге {services.Count} {ServiceCountLabel(services.Count)}."
+                : $"Быстрый доступ к сервисам дома и за его пределами. Сейчас доступно {ActiveServiceCount} {ServiceCountLabel(ActiveServiceCount)}.")
         </p>
     </section>
 
     <div class="filter-row">
         <nav class="category-filters" aria-label="Категории сервисов">
-            <button type="button" class="@FilterClass(null, false)" @onclick="() => SelectFilter(null, false)">Все</button>
+            <button type="button" class="@FilterClass(null, false)" aria-pressed="@IsFilterSelected(null, false)"
+                    @onclick="() => SelectFilter(null, false)">Все</button>
             @foreach (CategoryDto category in categories)
             {
-                <button type="button" class="@FilterClass(category.Id, false)" @onclick="() => SelectFilter(category.Id, false)">
+                <button type="button" class="@FilterClass(category.Id, false)" aria-pressed="@IsFilterSelected(category.Id, false)"
+                        @onclick="() => SelectFilter(category.Id, false)">
                     @category.Name
                 </button>
             }
-            @if (InactiveServiceCount > 0)
+            @if (managementMode)
             {
-                <button type="button" class="@FilterClass(null, true)" @onclick="() => SelectFilter(null, true)">
+                <button type="button" class="@FilterClass(null, true)" aria-pressed="@IsFilterSelected(null, true)"
+                        @onclick="() => SelectFilter(null, true)">
                     Отключённые <span>@InactiveServiceCount</span>
                 </button>
             }
@@ -109,6 +113,15 @@
                     <span>Попробуйте повторить загрузку каталога.</span>
                 </div>
                 <button type="button" @onclick="RetryLoadAsync">Повторить</button>
+            </div>
+        }
+        else if (services.Count == 0)
+        {
+            <div class="catalog-empty">
+                <MudIcon Icon="@Icons.Material.Filled.AddHome" aria-hidden="true" />
+                <h3>Каталог пока пуст</h3>
+                <p>Добавьте первый сервис, чтобы быстрые ссылки появились на стартовой странице.</p>
+                <button type="button" @onclick="OpenCreateServiceDialog">Добавить первый сервис</button>
             </div>
         }
         else if (FilteredServices.Count == 0)
@@ -313,7 +326,14 @@
 
     protected override async Task OnInitializedAsync() => await LoadCatalogAsync();
 
-    protected override void OnParametersSet() => managementMode = ManageQuery;
+    protected override void OnParametersSet()
+    {
+        managementMode = ManageQuery;
+        if (!managementMode)
+        {
+            showInactive = false;
+        }
+    }
 
     private async Task LoadCatalogAsync(bool showLoading = true)
     {
@@ -358,7 +378,10 @@
     }
 
     private string FilterClass(Guid? categoryId, bool inactive) =>
-        selectedCategoryId == categoryId && showInactive == inactive ? "active" : string.Empty;
+        IsFilterSelected(categoryId, inactive) ? "active" : string.Empty;
+
+    private bool IsFilterSelected(Guid? categoryId, bool inactive) =>
+        selectedCategoryId == categoryId && showInactive == inactive;
 
     private bool MatchesSearch(ServiceDto service)
     {
@@ -366,6 +389,7 @@
         return term.Length == 0 ||
             service.Name.Contains(term, StringComparison.CurrentCultureIgnoreCase) ||
             (service.Description?.Contains(term, StringComparison.CurrentCultureIgnoreCase) ?? false) ||
+            service.Url.Contains(term, StringComparison.OrdinalIgnoreCase) ||
             (service.CategoryName?.Contains(term, StringComparison.CurrentCultureIgnoreCase) ?? false);
     }
 

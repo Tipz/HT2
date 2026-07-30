@@ -4,6 +4,7 @@ using HomeServicesDashboard.Application.Abstractions;
 using HomeServicesDashboard.Domain.Categories;
 using HomeServicesDashboard.Domain.Services;
 using HomeServicesDashboard.Web.Components.Pages;
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor.Services;
 
@@ -29,7 +30,23 @@ public sealed class HomeCatalogTests
     }
 
     [Fact]
-    public async Task InactiveFilterShowsOnlyDisabledServices()
+    public async Task SearchMatchesServiceUrl()
+    {
+        await using var context = CreateContext(
+            HomeService.Create("Media", null, "https://plex.example.com", null, null, 0, DateTimeOffset.UtcNow),
+            HomeService.Create("Router", null, "https://router.example.com", null, null, 1, DateTimeOffset.UtcNow));
+
+        var component = context.Render<Home>();
+        component.WaitForAssertion(() => Assert.Equal(2, component.FindAll(".service-card:not(.skeleton)").Count));
+
+        component.Find("input[type=search]").Input("plex.example.com");
+
+        Assert.Contains("Media", component.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("Router", component.Markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task InactiveFilterIsAvailableOnlyInManagementModeAndShowsDisabledServices()
     {
         HomeService active = HomeService.Create(
             "Plex", null, "https://plex.example.com", null, null, 0, DateTimeOffset.UtcNow);
@@ -39,12 +56,28 @@ public sealed class HomeCatalogTests
         await using var context = CreateContext(active, inactive);
 
         var component = context.Render<Home>();
-        component.WaitForAssertion(() => Assert.Contains("Отключённые", component.Markup, StringComparison.Ordinal));
+        component.WaitForAssertion(() => Assert.Contains("Plex", component.Markup, StringComparison.Ordinal));
+        Assert.DoesNotContain("Отключённые", component.Find(".category-filters").TextContent, StringComparison.Ordinal);
+
+        context.Services.GetRequiredService<NavigationManager>().NavigateTo("/?manage=true");
+        component.WaitForAssertion(() =>
+            Assert.Contains("Отключённые", component.Find(".category-filters").TextContent, StringComparison.Ordinal));
 
         component.FindAll(".category-filters button").Single(button => button.TextContent.Contains("Отключённые", StringComparison.Ordinal)).Click();
 
         Assert.Contains("Archive", component.Markup, StringComparison.Ordinal);
         Assert.DoesNotContain("Plex", component.Markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task EmptyCatalogOffersToAddFirstService()
+    {
+        await using var context = CreateContext();
+
+        var component = context.Render<Home>();
+
+        component.WaitForAssertion(() => Assert.Contains("Каталог пока пуст", component.Markup, StringComparison.Ordinal));
+        Assert.Contains("Добавить первый сервис", component.Find(".catalog-empty button").TextContent, StringComparison.Ordinal);
     }
 
     private static BunitContext CreateContext(params HomeService[] services)

@@ -48,6 +48,10 @@ summary:focus-visible {
     outline-offset: 3px;
 }
 
+h1:focus-visible {
+    outline: none;
+}
+
 .app-surface {
     min-height: 100vh;
 }
@@ -214,6 +218,8 @@ summary:focus-visible {
 
 .hero {
     align-items: flex-end;
+    border: 0;
+    box-shadow: none;
     gap: 52px;
     padding: 72px 0 28px;
 }
@@ -421,7 +427,8 @@ button.service-card-main {
 .service-copy,
 .service-status,
 .service-name,
-.service-description {
+.service-description,
+.service-address {
     display: block;
 }
 
@@ -462,6 +469,16 @@ button.service-card-main {
     font-size: 16px;
     margin-top: 9px;
     overflow-wrap: anywhere;
+}
+
+.service-address {
+    color: var(--accent-dark);
+    font-size: 12px;
+    font-weight: 700;
+    margin-top: 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .service-card-footer {

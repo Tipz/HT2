@@ -106,7 +106,7 @@ Features/
 - Освобождать `IDisposable`/`IAsyncDisposable`, event subscriptions и прочие ресурсы; обрабатывать cancellation и разрыв circuit.
 - Для операций данных показывать состояния loading, empty, validation error и unexpected error.
 - Делать components небольшими и сфокусированными; выносить переиспользуемое состояние из UI только при реальной необходимости.
-- Обеспечивать responsive layout, видимый keyboard focus, корректные labels и полную работу с клавиатуры.
+- Обеспечивать responsive layout, корректные labels и полную работу с клавиатуры.
 - Внешние ссылки открывать безопасно. При `target="_blank"` обязательно задавать `rel="noopener noreferrer"`.
 - Не использовать `MarkupString` или иной вывод непроверенного HTML из пользовательских данных.
 - Последовательно применять components и design tokens выбранной UI-библиотеки.
