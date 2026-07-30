@@ -26,7 +26,7 @@ public sealed class HomeCatalogTests
 
         Assert.Contains("Plex", component.Markup, StringComparison.Ordinal);
         Assert.DoesNotContain("Router", component.Markup, StringComparison.Ordinal);
-        Assert.Contains("1 карточка", component.Markup, StringComparison.Ordinal);
+        Assert.Contains("1 сервис", component.Markup, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -80,7 +80,51 @@ public sealed class HomeCatalogTests
         Assert.Contains("Добавить первый сервис", component.Find(".catalog-empty button").TextContent, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task ServicesAreGroupedAndDeterministicallyOrdered()
+    {
+        Category utilities = Category.Create("Utilities", 20);
+        Category media = Category.Create("Media", 10);
+        await using var context = CreateContext(
+            [utilities, media],
+            HomeService.Create("Zeta", null, "https://zeta.example.com", media.Id, null, 5, DateTimeOffset.UtcNow),
+            HomeService.Create("Alpha", null, "https://alpha.example.com", media.Id, null, 5, DateTimeOffset.UtcNow),
+            HomeService.Create("Router", null, "https://router.example.com", utilities.Id, null, 0, DateTimeOffset.UtcNow),
+            HomeService.Create("Notes", null, "https://notes.example.com", null, null, 0, DateTimeOffset.UtcNow));
+
+        var component = context.Render<Home>();
+        component.WaitForAssertion(() => Assert.Equal(3, component.FindAll(".category-section").Count));
+
+        var sections = component.FindAll(".category-section");
+        Assert.Equal("Media", sections[0].GetAttribute("data-category"));
+        Assert.Equal("Utilities", sections[1].GetAttribute("data-category"));
+        Assert.Equal("Без категории", sections[2].GetAttribute("data-category"));
+        Assert.Equal(["Alpha", "Zeta"], sections[0].QuerySelectorAll(".service-name").Select(element => element.TextContent));
+    }
+
+    [Fact]
+    public async Task SearchHidesSectionsWithoutMatchingCards()
+    {
+        Category media = Category.Create("Media", 0);
+        Category utilities = Category.Create("Utilities", 1);
+        await using var context = CreateContext(
+            [media, utilities],
+            HomeService.Create("Plex", "Фильмы", "https://plex.example.com", media.Id, null, 0, DateTimeOffset.UtcNow),
+            HomeService.Create("Router", "Сеть", "https://router.example.com", utilities.Id, null, 0, DateTimeOffset.UtcNow));
+
+        var component = context.Render<Home>();
+        component.WaitForAssertion(() => Assert.Equal(2, component.FindAll(".category-section").Count));
+
+        component.Find("input[type=search]").Input("Фильмы");
+
+        Assert.Single(component.FindAll(".category-section"));
+        Assert.Equal("Media", component.Find(".category-section").GetAttribute("data-category"));
+    }
+
     private static BunitContext CreateContext(params HomeService[] services)
+        => CreateContext([], services);
+
+    private static BunitContext CreateContext(IReadOnlyList<Category> categories, params HomeService[] services)
     {
         var context = new BunitContext();
         context.JSInterop.Mode = JSRuntimeMode.Loose;
@@ -88,7 +132,7 @@ public sealed class HomeCatalogTests
         context.Services.AddLogging();
         context.Services.AddApplication();
         context.Services.AddSingleton<IHomeServiceStore>(new ReadOnlyHomeServiceStore(services));
-        context.Services.AddSingleton<ICategoryStore>(new ReadOnlyCategoryStore());
+        context.Services.AddSingleton<ICategoryStore>(new ReadOnlyCategoryStore(categories));
         return context;
     }
 
@@ -111,10 +155,11 @@ public sealed class HomeCatalogTests
         public Task<PersistenceResult> SaveChangesAsync(CancellationToken cancellationToken) => Task.FromResult(PersistenceResult.Saved);
     }
 
-    private sealed class ReadOnlyCategoryStore : ICategoryStore
+    private sealed class ReadOnlyCategoryStore(IReadOnlyList<Category> categories) : ICategoryStore
     {
-        public Task<IReadOnlyList<Category>> ListAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<Category>>([]);
-        public Task<Category?> FindAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult<Category?>(null);
+        public Task<IReadOnlyList<Category>> ListAsync(CancellationToken cancellationToken) => Task.FromResult(categories);
+        public Task<Category?> FindAsync(Guid id, CancellationToken cancellationToken) =>
+            Task.FromResult(categories.FirstOrDefault(category => category.Id == id));
         public Task<bool> NameExistsAsync(string normalizedName, Guid? excludingId, CancellationToken cancellationToken) => Task.FromResult(false);
         public Task<bool> IsInUseAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult(false);
         public void Add(Category category) { }

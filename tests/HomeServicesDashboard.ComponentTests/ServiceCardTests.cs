@@ -20,7 +20,7 @@ public sealed class ServiceCardTests : IDisposable
         Assert.Equal("_blank", link.GetAttribute("target"));
         Assert.Equal("noopener noreferrer", link.GetAttribute("rel"));
         Assert.Equal(service.Url, link.GetAttribute("href"));
-        Assert.Equal("example.com", component.Find(".service-address").TextContent);
+        Assert.Empty(component.FindAll(".service-address"));
     }
 
     [Fact]
@@ -44,6 +44,34 @@ public sealed class ServiceCardTests : IDisposable
         Assert.Empty(component.FindAll("a.service-link"));
         Assert.Contains("Ссылка недоступна", component.Markup, StringComparison.Ordinal);
         Assert.Equal("Адрес недоступен", component.Find(".service-address").TextContent);
+    }
+
+    [Fact]
+    public void RenderDoesNotLinkInactiveService()
+    {
+        ServiceDto service = CreateService("Offline", "https://example.com/") with { IsActive = false };
+
+        var component = context.Render<ServiceCard>(parameters => parameters.Add(card => card.Service, service));
+
+        Assert.Empty(component.FindAll("a.service-link"));
+        Assert.Contains("Сервис отключён", component.Markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ManagementModeUsesActionsWithoutExternalNavigation()
+    {
+        ServiceDto service = CreateService("Media", "https://example.com/");
+        ServiceDto? editedService = null;
+
+        var component = context.Render<ServiceCard>(parameters => parameters
+            .Add(card => card.Service, service)
+            .Add(card => card.ManagementMode, true)
+            .Add(card => card.OnEdit, selected => editedService = selected));
+
+        Assert.Empty(component.FindAll("a.service-link"));
+        component.Find("button.service-card-edit").Click();
+        Assert.Equal(service, editedService);
+        Assert.Single(component.FindAll("details.card-actions"));
     }
 
     public void Dispose() => context.Dispose();

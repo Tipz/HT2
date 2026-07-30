@@ -5,24 +5,28 @@
     <MudIcon Icon="@MudIconCatalog.Resolve(Service.Icon)" />
 </span>
 <span class="service-copy">
-    <span class="service-status">
-        <i></i>
-        @(Service.IsActive ? "Включён" : "Отключён")
+    <span class="service-title-row">
+        <span class="service-name">@Service.Name</span>
+        <span class="service-status" title="@(Service.IsActive ? "Сервис включён" : "Сервис отключён")">
+            <i></i><span class="visually-hidden">@(Service.IsActive ? "Включён" : "Отключён")</span>
+        </span>
     </span>
-    <span class="service-name">@Service.Name</span>
     @if (!string.IsNullOrWhiteSpace(Service.Description))
     {
         <span class="service-description">@Service.Description</span>
     }
-    <span class="service-address">@DisplayAddress</span>
+    @if (DisplayAddress is null)
+    {
+        <span class="service-address invalid-address">Адрес недоступен</span>
+    }
 </span>
 
 @code {
     [Parameter, EditorRequired]
     public ServiceDto Service { get; set; } = null!;
 
-    private string DisplayAddress =>
+    private string? DisplayAddress =>
         ServiceUrlNormalizer.TryNormalize(Service.Url, out string normalizedUrl)
             ? new Uri(normalizedUrl).Authority
-            : "Адрес недоступен";
+            : null;
 }

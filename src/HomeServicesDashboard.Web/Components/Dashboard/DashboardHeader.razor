@@ -1,0 +1,93 @@
+@implements IDisposable
+
+<header class="dashboard-header">
+    <a class="brand" href="#catalog" aria-label="Перейти к каталогу сервисов">
+        <span class="home-mark" aria-hidden="true"><i></i></span>
+        <span>
+            <strong>Home Services</strong>
+            <small>@ActiveServiceCount @ServiceCountLabel(ActiveServiceCount) доступны</small>
+        </span>
+    </a>
+
+    <label class="service-search">
+        <span class="visually-hidden">Поиск сервисов</span>
+        <MudIcon Icon="@Icons.Material.Filled.Search" aria-hidden="true" />
+        <input type="search"
+               value="@SearchTerm"
+               @oninput="HandleSearchInput"
+               placeholder="Найти сервис…"
+               autocomplete="off" />
+        @if (!string.IsNullOrEmpty(SearchTerm))
+        {
+            <button type="button" @onclick="ClearSearchAsync" aria-label="Очистить поиск">
+                <MudIcon Icon="@Icons.Material.Filled.Close" Size="Size.Small" />
+            </button>
+        }
+    </label>
+
+    <div class="header-actions">
+        <button class="icon-action" type="button" @onclick="CycleThemeAsync" aria-label="@ThemeButtonLabel" title="@ThemeButtonLabel">
+            <MudIcon Icon="@ThemeIcon" />
+        </button>
+        <button class="secondary-action manage-action @(ManagementMode ? "selected" : string.Empty)" type="button"
+                aria-pressed="@ManagementMode" @onclick="OnToggleManagement">
+            <MudIcon Icon="@Icons.Material.Filled.Tune" Size="Size.Small" aria-hidden="true" />
+            <span>@(ManagementMode ? "Готово" : "Управление")</span>
+        </button>
+        <button class="primary-action add-action" type="button" @onclick="OnAddService">
+            <MudIcon Icon="@Icons.Material.Filled.Add" Size="Size.Small" aria-hidden="true" />
+            <span>Добавить</span>
+        </button>
+    </div>
+</header>
+
+@code {
+    [CascadingParameter]
+    public DashboardThemeState ThemeState { get; set; } = new();
+
+    [Parameter]
+    public int ActiveServiceCount { get; set; }
+
+    [Parameter]
+    public string SearchTerm { get; set; } = string.Empty;
+
+    [Parameter]
+    public EventCallback<string> SearchTermChanged { get; set; }
+
+    [Parameter]
+    public bool ManagementMode { get; set; }
+
+    [Parameter]
+    public EventCallback OnToggleManagement { get; set; }
+
+    [Parameter]
+    public EventCallback OnAddService { get; set; }
+
+    private string ThemeIcon => ThemeState.Mode switch
+    {
+        DashboardThemeMode.Light => Icons.Material.Filled.LightMode,
+        DashboardThemeMode.Dark => Icons.Material.Filled.DarkMode,
+        _ => Icons.Material.Filled.BrightnessAuto,
+    };
+
+    private string ThemeButtonLabel => ThemeState.Mode switch
+    {
+        DashboardThemeMode.Light => "Тема: светлая",
+        DashboardThemeMode.Dark => "Тема: тёмная",
+        _ => "Тема: системная",
+    };
+
+    protected override void OnInitialized() => ThemeState.Changed += StateHasChanged;
+
+    private Task HandleSearchInput(ChangeEventArgs args) =>
+        SearchTermChanged.InvokeAsync(args.Value?.ToString() ?? string.Empty);
+
+    private Task ClearSearchAsync() => SearchTermChanged.InvokeAsync(string.Empty);
+
+    private Task CycleThemeAsync() => ThemeState.CycleAsync();
+
+    private static string ServiceCountLabel(int count) =>
+        count == 1 ? "сервис" : count is >= 2 and <= 4 ? "сервиса" : "сервисов";
+
+    public void Dispose() => ThemeState.Changed -= StateHasChanged;
+}

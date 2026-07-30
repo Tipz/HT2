@@ -1,0 +1,44 @@
+@using HomeServicesDashboard.Application.Features.Services
+
+<section class="category-section" aria-labelledby="@HeadingId" data-category="@Title">
+    <header class="category-heading">
+        <h2 id="@HeadingId">@Title</h2>
+        <span>@Services.Count @CardCountLabel(Services.Count)</span>
+    </header>
+    <div class="service-grid">
+        @foreach (ServiceDto service in Services)
+        {
+            <ServiceCard Service="service"
+                         ManagementMode="ManagementMode"
+                         OnEdit="OnEdit"
+                         OnToggle="OnToggle"
+                         OnDelete="OnDelete"
+                         @key="service.Id" />
+        }
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ServiceDto> Services { get; set; } = [];
+
+    [Parameter]
+    public bool ManagementMode { get; set; }
+
+    [Parameter]
+    public EventCallback<ServiceDto> OnEdit { get; set; }
+
+    [Parameter]
+    public EventCallback<ServiceDto> OnToggle { get; set; }
+
+    [Parameter]
+    public EventCallback<ServiceDto> OnDelete { get; set; }
+
+    private string HeadingId => $"category-{Services.FirstOrDefault()?.CategoryId?.ToString("N") ?? "uncategorized"}";
+
+    private static string CardCountLabel(int count) =>
+        count == 1 ? "сервис" : count is >= 2 and <= 4 ? "сервиса" : "сервисов";
+}

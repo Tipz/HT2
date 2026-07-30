@@ -11,6 +11,7 @@
 @using HomeServicesDashboard.Application.Features.Services.ToggleServiceActivity
 @using HomeServicesDashboard.Application.Features.Services.UpdateService
 @using HomeServicesDashboard.Domain.Services
+@using HomeServicesDashboard.Web.Components.Dashboard
 @using HomeServicesDashboard.Web.Components.Services
 @inject GetServicesHandler GetServices
 @inject CreateServiceHandler CreateService
@@ -29,40 +30,12 @@
 <PageTitle>Домашние сервисы</PageTitle>
 
 <main class="dashboard-shell">
-    <header class="topbar">
-        <a class="brand" href="#catalog" aria-label="Перейти к каталогу сервисов">
-            <span class="home-mark" aria-hidden="true"><i></i></span>
-            <span>
-                <strong>Home Services Dashboard</strong>
-                <small>@ActiveServiceCount @ServiceCountLabel(ActiveServiceCount) доступны</small>
-            </span>
-        </a>
-        <div class="topbar-actions">
-            <label class="service-search">
-                <span class="visually-hidden">Поиск сервисов</span>
-                <input type="search" @bind="searchTerm" @bind:event="oninput" placeholder="Найти сервис…" />
-                <MudIcon Icon="@Icons.Material.Filled.Search" aria-hidden="true" />
-            </label>
-            <button class="secondary-action @(managementMode ? "selected" : string.Empty)" type="button"
-                    aria-pressed="@managementMode" @onclick="ToggleManagementMode">
-                @(managementMode ? "Готово" : "Управление")
-            </button>
-            <button class="primary-action" type="button" @onclick="OpenCreateServiceDialog">
-                <MudIcon Icon="@Icons.Material.Filled.Add" Size="Size.Small" aria-hidden="true" />
-                Добавить сервис
-            </button>
-        </div>
-    </header>
-
-    <section class="hero">
-        <p class="eyebrow">@(managementMode ? "Режим управления" : "Домашний центр")</p>
-        <h1>@(managementMode ? "Настройте свой каталог" : "Всё нужное — в одном месте")</h1>
-        <p>
-            @(managementMode
-                ? $"Нажмите на карточку, чтобы изменить её. В каталоге {services.Count} {ServiceCountLabel(services.Count)}."
-                : $"Быстрый доступ к сервисам дома и за его пределами. Сейчас доступно {ActiveServiceCount} {ServiceCountLabel(ActiveServiceCount)}.")
-        </p>
-    </section>
+    <DashboardHeader ActiveServiceCount="ActiveServiceCount"
+                     SearchTerm="@searchTerm"
+                     SearchTermChanged="UpdateSearch"
+                     ManagementMode="managementMode"
+                     OnToggleManagement="ToggleManagementMode"
+                     OnAddService="OpenCreateServiceDialog" />
 
     <div class="filter-row">
         <nav class="category-filters" aria-label="Категории сервисов">
@@ -90,17 +63,20 @@
     </div>
 
     <section id="catalog" aria-busy="@isLoading.ToString().ToLowerInvariant()">
-        <div class="section-title">
-            <h2>@SelectedSectionTitle</h2>
-            <span>@FilteredServices.Count @CardCountLabel(FilteredServices.Count)</span>
-        </div>
-
         @if (isLoading)
         {
-            <div class="service-grid" role="status" aria-label="Загрузка сервисов">
-                @for (int index = 0; index < 5; index++)
+            <div class="catalog-skeleton" role="status" aria-label="Загрузка сервисов">
+                @for (int sectionIndex = 0; sectionIndex < 2; sectionIndex++)
                 {
-                    <article class="service-card skeleton" aria-hidden="true"></article>
+                    <section class="category-section" aria-hidden="true">
+                        <div class="category-heading skeleton-heading"></div>
+                        <div class="service-grid">
+                            @for (int cardIndex = 0; cardIndex < 4; cardIndex++)
+                            {
+                                <article class="service-card skeleton"></article>
+                            }
+                        </div>
+                    </section>
                 }
             </div>
         }
@@ -135,15 +111,16 @@
         }
         else
         {
-            <div class="service-grid">
-                @foreach (ServiceDto service in FilteredServices)
+            <div class="category-sections">
+                @foreach (ServiceGroup group in VisibleGroups)
                 {
-                    <ServiceCard Service="service"
-                                 ManagementMode="managementMode"
-                                 OnEdit="OpenEditServiceDialog"
-                                 OnToggle="ToggleServiceAsync"
-                                 OnDelete="DeleteServiceAsync"
-                                 @key="service.Id" />
+                    <CategorySection Title="@group.Title"
+                                     Services="@group.Services"
+                                     ManagementMode="@managementMode"
+                                     OnEdit="OpenEditServiceDialog"
+                                     OnToggle="ToggleServiceAsync"
+                                     OnDelete="DeleteServiceAsync"
+                                     @key="group.Key" />
                 }
             </div>
         }
@@ -318,11 +295,43 @@
         .Where(service => showInactive ? !service.IsActive : service.IsActive)
         .Where(service => selectedCategoryId is null || service.CategoryId == selectedCategoryId)
         .Where(MatchesSearch)
+        .OrderBy(service => service.SortOrder)
+        .ThenBy(service => service.Name, StringComparer.CurrentCultureIgnoreCase)
+        .ThenBy(service => service.Id)
         .ToArray();
 
-    private string SelectedSectionTitle => showInactive
-        ? "Отключённые"
-        : categories.FirstOrDefault(category => category.Id == selectedCategoryId)?.Name ?? "Ваши сервисы";
+    private IReadOnlyList<ServiceGroup> VisibleGroups
+    {
+        get
+        {
+            IReadOnlyList<ServiceDto> filteredServices = FilteredServices;
+            if (showInactive)
+            {
+                return filteredServices.Count == 0
+                    ? []
+                    : [new ServiceGroup("inactive", "Отключённые", filteredServices)];
+            }
+
+            var groups = categories
+                .OrderBy(category => category.SortOrder)
+                .ThenBy(category => category.Name, StringComparer.CurrentCultureIgnoreCase)
+                .ThenBy(category => category.Id)
+                .Select(category => new ServiceGroup(
+                    category.Id.ToString("N"),
+                    category.Name,
+                    filteredServices.Where(service => service.CategoryId == category.Id).ToArray()))
+                .Where(group => group.Services.Count > 0)
+                .ToList();
+
+            ServiceDto[] uncategorized = filteredServices.Where(service => service.CategoryId is null).ToArray();
+            if (uncategorized.Length > 0)
+            {
+                groups.Add(new ServiceGroup("uncategorized", "Без категории", uncategorized));
+            }
+
+            return groups;
+        }
+    }
 
     protected override async Task OnInitializedAsync() => await LoadCatalogAsync();
 
@@ -368,6 +377,8 @@
     }
 
     private Task RetryLoadAsync() => LoadCatalogAsync();
+
+    private void UpdateSearch(string value) => searchTerm = value;
 
     private void ToggleManagementMode() => Navigation.NavigateTo(managementMode ? "/" : "/?manage=true");
 
@@ -644,8 +655,6 @@
     private bool HasCategoryError(string propertyName) => categoryErrors.Any(error => error.PropertyName == propertyName);
     private string? CategoryError(string propertyName) => categoryErrors.FirstOrDefault(error => error.PropertyName == propertyName)?.Message;
 
-    private static string ServiceCountLabel(int count) => count == 1 ? "сервис" : count is >= 2 and <= 4 ? "сервиса" : "сервисов";
-    private static string CardCountLabel(int count) => count == 1 ? "карточка" : count is >= 2 and <= 4 ? "карточки" : "карточек";
     private static string AccentLabel(string accent) => accent switch
     {
         ServiceAccent.Blue => "синий",
@@ -681,4 +690,6 @@
         public string Name { get; set; } = string.Empty;
         public int SortOrder { get; set; }
     }
+
+    private sealed record ServiceGroup(string Key, string Title, IReadOnlyList<ServiceDto> Services);
 }

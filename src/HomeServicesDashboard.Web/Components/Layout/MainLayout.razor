@@ -1,16 +1,71 @@
 @inherits LayoutComponentBase
+@implements IDisposable
+@inject IJSRuntime JavaScript
 
-<MudThemeProvider />
+<MudThemeProvider @ref="themeProvider"
+                  @bind-IsDarkMode="isDarkMode"
+                  ObserveSystemDarkModeChange="@(themeState.Mode == DashboardThemeMode.System)" />
 <MudPopoverProvider />
 <MudDialogProvider />
 <MudSnackbarProvider />
 
-<div class="app-surface">
-    @Body
-</div>
+<CascadingValue Value="themeState" IsFixed="true">
+    <div class="app-surface">
+        @Body
+    </div>
+</CascadingValue>
 
 <div id="blazor-error-ui" data-nosnippet>
     Произошла непредвиденная ошибка.
     <a href="." class="reload">Перезагрузить</a>
     <button class="dismiss" type="button" aria-label="Закрыть">×</button>
 </div>
+
+@code {
+    private readonly DashboardThemeState themeState = new();
+    private MudThemeProvider? themeProvider;
+    private bool isDarkMode;
+
+    protected override void OnInitialized() => themeState.ModeChanged += ApplyThemeModeAsync;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || themeProvider is null)
+        {
+            return;
+        }
+
+        string? storedMode = await JavaScript.InvokeAsync<string?>("dashboardTheme.get");
+        DashboardThemeMode mode = ParseMode(storedMode);
+        await themeState.SetAsync(mode);
+
+        if (mode == DashboardThemeMode.System)
+        {
+            isDarkMode = await themeProvider.GetSystemDarkModeAsync();
+            StateHasChanged();
+        }
+    }
+
+    private async Task ApplyThemeModeAsync(DashboardThemeMode mode)
+    {
+        isDarkMode = mode switch
+        {
+            DashboardThemeMode.Dark => true,
+            DashboardThemeMode.Light => false,
+            _ when themeProvider is not null => await themeProvider.GetSystemDarkModeAsync(),
+            _ => false,
+        };
+
+        await JavaScript.InvokeVoidAsync("dashboardTheme.set", mode.ToString().ToLowerInvariant());
+        StateHasChanged();
+    }
+
+    private static DashboardThemeMode ParseMode(string? value) => value switch
+    {
+        "light" => DashboardThemeMode.Light,
+        "dark" => DashboardThemeMode.Dark,
+        _ => DashboardThemeMode.System,
+    };
+
+    public void Dispose() => themeState.ModeChanged -= ApplyThemeModeAsync;
+}
