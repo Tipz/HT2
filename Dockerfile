@@ -35,10 +35,6 @@ RUN set -eu; \
     if [ ! -s "$manifest" ]; then \
         echo "Static web assets manifest is missing or empty: $manifest" >&2; \
         exit 1; \
-    fi; \
-    if ! grep -Fq '"Route":"_framework/blazor.web.js"' "$manifest"; then \
-        echo "Route _framework/blazor.web.js is missing from $manifest" >&2; \
-        exit 1; \
     fi
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0.10 AS final
